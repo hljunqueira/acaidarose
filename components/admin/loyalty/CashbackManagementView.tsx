@@ -281,69 +281,6 @@ export default function CashbackManagementView() {
   const [privacyText, setPrivacyText] = useState('')
   const [savingContent, setSavingContent] = useState<'FAQ' | 'TERMS' | 'PRIVACY' | null>(null)
 
-  const DEFAULT_PRESENTATION_VIDEOS = useMemo(
-    () => [
-      '/videos/presentation/hero_revealing_cup.mp4',
-      '/videos/presentation/hero_orbiting_cup.mp4',
-      '/videos/presentation/hero_gliding_texture.mp4',
-      '/videos/presentation/hero_cup_rotation.mp4',
-    ],
-    []
-  )
-
-  const DEFAULT_PRESENTATION_SCENES = useMemo(
-    () => [
-      {
-        index: 0,
-        title: 'AÇAÍ NÃO\nSE EXPLICA',
-        subtitle: 'A essência autêntica e cremosa que conquistou Portugal.',
-        video_url: null as string | null,
-        title_font: 'system',
-        title_size: 38,
-        title_color: '#FFFFFF',
-        subtitle_font: 'system',
-        subtitle_size: 16,
-        subtitle_color: '#F5E8FA',
-      },
-      {
-        index: 1,
-        title: 'EXPERIMENTA',
-        subtitle: 'No copo, na taça ou para levar para casa. O melhor sabor todos os dias.',
-        video_url: null as string | null,
-        title_font: 'system',
-        title_size: 38,
-        title_color: '#F472B6',
-        subtitle_font: 'system',
-        subtitle_size: 16,
-        subtitle_color: '#F5E8FA',
-      },
-      {
-        index: 2,
-        title: 'APAIXONA',
-        subtitle: 'Ingredientes selecionados e combinações irresistíveis.',
-        video_url: null as string | null,
-        title_font: 'system',
-        title_size: 38,
-        title_color: '#E879F9',
-        subtitle_font: 'system',
-        subtitle_size: 16,
-        subtitle_color: '#F5E8FA',
-      },
-      {
-        index: 3,
-        title: 'E REPETE',
-        subtitle: 'Acumula pontos a cada pedido no balcão e troca por açaí grátis.',
-        video_url: null as string | null,
-        title_font: 'system',
-        title_size: 38,
-        title_color: '#F472B6',
-        subtitle_font: 'system',
-        subtitle_size: 16,
-        subtitle_color: '#F5E8FA',
-      },
-    ],
-    []
-  )
   const [presentationOpen, setPresentationOpen] = useState(false)
   const [presentationSceneIdx, setPresentationSceneIdx] = useState(0)
   const [presentationScenes, setPresentationScenes] = useState<
@@ -359,7 +296,7 @@ export default function CashbackManagementView() {
       subtitle_size: number
       subtitle_color: string
     }>
-  >(() => DEFAULT_PRESENTATION_SCENES)
+  >([])
   const [uploadingPresentationVideo, setUploadingPresentationVideo] = useState(false)
   const [savingPresentation, setSavingPresentation] = useState(false)
 
@@ -511,33 +448,36 @@ export default function CashbackManagementView() {
       const savedScenes = Array.isArray(json?.presentation_config?.scenes)
         ? json.presentation_config.scenes
         : []
-      if (savedScenes.length > 0) {
-        setPresentationScenes(
-          savedScenes.map((match: any, idx: number) => {
-            const def = DEFAULT_PRESENTATION_SCENES[idx % DEFAULT_PRESENTATION_SCENES.length]
-            return {
-              index: idx,
-              title: match?.title ? String(match.title) : def.title,
-              subtitle: match?.subtitle ? String(match.subtitle) : def.subtitle,
-              video_url: match?.video_url ? String(match.video_url) : null,
-              title_font: match?.title_font ? String(match.title_font) : def.title_font,
-              title_size: Number.isFinite(Number(match?.title_size))
-                ? Number(match.title_size)
-                : def.title_size,
-              title_color: match?.title_color ? String(match.title_color) : def.title_color,
-              subtitle_font: match?.subtitle_font ? String(match.subtitle_font) : def.subtitle_font,
-              subtitle_size: Number.isFinite(Number(match?.subtitle_size))
-                ? Number(match.subtitle_size)
-                : def.subtitle_size,
-              subtitle_color: match?.subtitle_color
-                ? String(match.subtitle_color)
-                : def.subtitle_color,
-            }
-          })
-        )
-      } else {
-        setPresentationScenes(DEFAULT_PRESENTATION_SCENES)
-      }
+      setPresentationScenes(
+        savedScenes.map((match: any, idx: number) => ({
+          index: idx,
+          title: typeof match?.title === 'string' ? match.title : '',
+          subtitle: typeof match?.subtitle === 'string' ? match.subtitle : '',
+          video_url:
+            typeof match?.video_url === 'string' && match.video_url.trim()
+              ? match.video_url.trim()
+              : null,
+          title_font: typeof match?.title_font === 'string' ? match.title_font : 'system',
+          title_size: Number.isFinite(Number(match?.title_size))
+            ? Number(match.title_size)
+            : 38,
+          title_color:
+            typeof match?.title_color === 'string' && match.title_color.trim()
+              ? match.title_color.trim()
+              : '#FFFFFF',
+          subtitle_font: typeof match?.subtitle_font === 'string' ? match.subtitle_font : 'system',
+          subtitle_size: Number.isFinite(Number(match?.subtitle_size))
+            ? Number(match.subtitle_size)
+            : 16,
+          subtitle_color:
+            typeof match?.subtitle_color === 'string' && match.subtitle_color.trim()
+              ? match.subtitle_color.trim()
+              : '#F5E8FA',
+        }))
+      )
+      setPresentationSceneIdx((prev) =>
+        savedScenes.length === 0 ? 0 : Math.min(prev, savedScenes.length - 1)
+      )
     } catch {
       toast.error('Erro de ligação ao carregar painel de cashback.')
     } finally {
@@ -4438,7 +4378,18 @@ export default function CashbackManagementView() {
 
             {(() => {
               const activeScene = presentationScenes[presentationSceneIdx]
-              if (!activeScene) return null
+              if (!activeScene) {
+                return (
+                  <div className="rounded-2xl border border-dashed border-purple-200 dark:border-white/15 py-12 px-6 text-center space-y-2">
+                    <p className="text-sm font-bold text-purple-950 dark:text-white">
+                      Nenhuma cena guardada na base de dados
+                    </p>
+                    <p className="text-xs text-purple-700/75 dark:text-purple-200/70">
+                      Clique em <strong>+ Nova Cena</strong> acima para criar as cenas da apresentação da app.
+                    </p>
+                  </div>
+                )
+              }
               const resolvePreviewFont = (fontKey: string) => {
                 if (fontKey === 'serif') return 'Georgia, "Times New Roman", serif'
                 if (fontKey === 'mono') return '"Courier New", ui-monospace, monospace'
@@ -4462,8 +4413,7 @@ export default function CashbackManagementView() {
                             )
                           )
                         }
-                        placeholder="Ex: AÇAÍ NÃO SE EXPLICA"
-                        required
+                        placeholder="Opcional — deixe vazio para exibir sem título"
                         className="w-full rounded-xl border border-purple-200 dark:border-white/15 bg-white dark:bg-[#12061d] px-3 py-2 text-sm font-bold text-purple-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500/40"
                       />
                       <div className="grid grid-cols-3 gap-2">
@@ -4668,7 +4618,7 @@ export default function CashbackManagementView() {
                             }
                             className="h-11 px-3 rounded-xl border-red-200 dark:border-red-500/30 text-xs font-bold text-red-600 hover:text-red-700 cursor-pointer shrink-0"
                           >
-                            Usar Padrão
+                            Remover Vídeo
                           </Button>
                         ) : null}
                       </div>
@@ -4680,52 +4630,49 @@ export default function CashbackManagementView() {
                       Pré-visualização — Cena {presentationSceneIdx + 1}
                     </div>
                     <div className="relative rounded-2xl overflow-hidden border border-purple-200 dark:border-white/15 bg-[#11011c] aspect-[9/14] flex flex-col justify-end p-4">
-                      {(() => {
-                        const previewVideoSrc =
-                          activeScene.video_url ||
-                          (presentationSceneIdx < DEFAULT_PRESENTATION_VIDEOS.length
-                            ? DEFAULT_PRESENTATION_VIDEOS[presentationSceneIdx]
-                            : null)
-                        return previewVideoSrc ? (
-                          <video
-                            key={previewVideoSrc}
-                            src={previewVideoSrc}
-                            autoPlay
-                            loop
-                            muted
-                            playsInline
-                            className="absolute inset-0 w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="absolute inset-0 flex items-center justify-center px-4 text-center">
-                            <span className="text-xs font-medium text-purple-200/60">
-                              Nenhum vídeo carregado
-                            </span>
-                          </div>
-                        )
-                      })()}
+                      {activeScene.video_url ? (
+                        <video
+                          key={activeScene.video_url}
+                          src={activeScene.video_url}
+                          autoPlay
+                          loop
+                          muted
+                          playsInline
+                          className="absolute inset-0 w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center px-4 text-center">
+                          <span className="text-xs font-medium text-purple-200/60">
+                            Nenhum vídeo carregado
+                          </span>
+                        </div>
+                      )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/30" />
                       <div className="relative z-10 space-y-1.5">
-                        <div
-                          className="font-black leading-tight whitespace-pre-line break-words"
-                          style={{
-                            fontFamily: resolvePreviewFont(activeScene.title_font),
-                            fontSize: `${Math.max(14, Math.round(activeScene.title_size * 0.55))}px`,
-                            color: activeScene.title_color,
-                          }}
-                        >
-                          {activeScene.title || `Cena ${presentationSceneIdx + 1}`}
-                        </div>
-                        <p
-                          className="leading-relaxed break-words"
-                          style={{
-                            fontFamily: resolvePreviewFont(activeScene.subtitle_font),
-                            fontSize: `${Math.max(10, Math.round(activeScene.subtitle_size * 0.78))}px`,
-                            color: activeScene.subtitle_color,
-                          }}
-                        >
-                          {activeScene.subtitle || 'Descrição da cena...'}
-                        </p>
+                        {activeScene.title.trim() ? (
+                          <div
+                            className="font-black leading-tight whitespace-pre-line break-words"
+                            style={{
+                              fontFamily: resolvePreviewFont(activeScene.title_font),
+                              fontSize: `${Math.max(14, Math.round(activeScene.title_size * 0.55))}px`,
+                              color: activeScene.title_color,
+                            }}
+                          >
+                            {activeScene.title}
+                          </div>
+                        ) : null}
+                        {activeScene.subtitle.trim() ? (
+                          <p
+                            className="leading-relaxed break-words"
+                            style={{
+                              fontFamily: resolvePreviewFont(activeScene.subtitle_font),
+                              fontSize: `${Math.max(10, Math.round(activeScene.subtitle_size * 0.78))}px`,
+                              color: activeScene.subtitle_color,
+                            }}
+                          >
+                            {activeScene.subtitle}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   </div>
