@@ -1,82 +1,150 @@
 'use client'
 
-import React from 'react'
+import React, { useMemo } from 'react'
 import { motion } from 'framer-motion'
-import { Heart, CheckCircle2 } from 'lucide-react'
+import { CatalogData } from '@/types'
+import { DEFAULT_SITE_CONFIG, SiteConfig } from '@/types/siteConfig'
+import { formatCurrency } from '@/lib/i18n/formatters'
 
-export default function LandingSpecials() {
+interface LandingSpecialsProps {
+  config?: SiteConfig
+  catalog: CatalogData
+  loading?: boolean
+}
+
+export default function LandingSpecials({
+  config = DEFAULT_SITE_CONFIG,
+  catalog,
+  loading,
+}: LandingSpecialsProps) {
+  const sp = config.specials || DEFAULT_SITE_CONFIG.specials
+  const specialItems = useMemo(() => {
+    const menus = (catalog.menus || [])
+      .filter((m) => m.active !== false)
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
+
+    const primaryAcaiMenuIds = new Set(
+      menus
+        .filter((m) => {
+          const n = (m.name || '').toLowerCase()
+          return n.includes('aça') || n.includes('acai')
+        })
+        .map((m) => m.id)
+    )
+
+    const available = (catalog.containers || [])
+      .filter((p) => p.active !== false && p.isAvailableInStore !== false && !p.isCategoryPaused)
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
+
+    // Se a Franqueadora selecionou produtos específicos no Gerenciamento Site, exibe exatamente eles na ordem escolhida
+    if (Array.isArray(sp.productIds) && sp.productIds.length > 0) {
+      const byId = new Map(available.map((item) => [item.id, item]))
+      const picked = sp.productIds
+        .map((id) => byId.get(id))
+        .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      if (picked.length > 0) {
+        return picked
+      }
+    }
+
+    const specials = available.filter((item) => {
+      const nameLower = (item.name || '').toLowerCase()
+      const catLower = (item.categoryName || '').toLowerCase()
+      const isSecondaryMenu = item.menuId ? !primaryAcaiMenuIds.has(item.menuId) : false
+      const isSpecialType =
+        item.productType === 'ITEM' ||
+        nameLower.includes('milkshake') ||
+        nameLower.includes('crepioca') ||
+        nameLower.includes('tapioca') ||
+        catLower.includes('lanche') ||
+        catLower.includes('milkshake')
+      return isSecondaryMenu || isSpecialType
+    })
+
+    return specials.slice(0, 4)
+  }, [catalog, sp.productIds])
+
+  if (loading || specialItems.length === 0) {
+    return null
+  }
+
   return (
-    <section id="especiais" className="max-w-[1536px] mx-auto px-6 sm:px-12 lg:px-16 py-12 space-y-8">
-      <div className="border-b border-white/10 pb-4 text-left">
-        <span className="text-pink-400 text-xs font-black uppercase tracking-wider">
-          Além da Taça Tradicional
-        </span>
-        <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight mt-1">
-          Especialidades da Casa
-        </h2>
-        <p className="text-xs sm:text-sm text-purple-200/80 mt-1">
-          Descubra criações exclusivas preparadas diariamente com o mesmo padrão artesanal e ingredientes de excelência.
-        </p>
-      </div>
+    <section
+      id="especiais"
+      style={{ backgroundColor: config.colors.specialsBg || '#FFFFFF' }}
+      className="py-16"
+    >
+      <div className="max-w-[1536px] mx-auto px-6 sm:px-12 lg:px-16 space-y-8">
+        <div className="border-b border-[#E6CBE9] pb-4 text-left">
+          <span className="text-[#E6007A] text-xs font-black uppercase tracking-wider">
+            {sp.eyebrow}
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-black text-[#1A0A1C] tracking-tight mt-1 font-['Outfit']">
+            {sp.title}
+          </h2>
+          <p className="text-xs sm:text-sm text-[#5C4A5E] mt-1">{sp.subtitle}</p>
+        </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Card 1: Milkshake de Açaí */}
-        <motion.div
-          whileHover={{ y: -6 }}
-          className="p-6 sm:p-8 rounded-3xl bg-white/[0.03] backdrop-blur-md border border-white/10 hover:border-pink-500/40 hover:bg-white/[0.05] shadow-xl flex flex-col sm:flex-row items-center gap-6 group transition-all"
-        >
-          <div className="relative w-40 sm:w-44 h-48 flex-shrink-0 flex items-center justify-center">
-            <div className="absolute inset-0 bg-pink-500/15 rounded-full blur-xl" />
-            <img
-              src="/images/official/milkshake_acai.png"
-              alt="Milkshake de Açaí da Rose"
-              className="relative z-10 h-full w-auto object-contain group-hover:scale-105 transition-transform duration-500"
-            />
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {specialItems.map((item) => {
+            const posterOrImage = item.image || item.videoPoster || null
+            return (
+              <motion.div
+                key={item.id}
+                whileHover={{ y: -4 }}
+                className="p-6 sm:p-7 rounded-3xl bg-gradient-to-br from-white via-white to-[#FFF7FC] border border-[#E6CBE9] hover:border-[#E6007A]/50 shadow-[0_4px_20px_-2px_rgba(123,31,130,0.08)] flex flex-col sm:flex-row items-center gap-6 group transition-all"
+              >
+                <div className="relative w-36 sm:w-40 h-40 shrink-0 rounded-2xl overflow-hidden bg-[#FBF5FC] border border-[#E6CBE9] flex items-center justify-center">
+                  {item.videoUrl ? (
+                    <video
+                      src={item.videoUrl}
+                      poster={posterOrImage || undefined}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : posterOrImage ? (
+                    <img
+                      src={posterOrImage}
+                      alt={item.name}
+                      className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <span className="text-xs font-bold text-[#7B1F82]/60 uppercase">
+                      Açaí da Rose
+                    </span>
+                  )}
+                </div>
 
-          <div className="space-y-2.5 text-left flex-1">
-            <span className="inline-block px-3 py-1 rounded-full bg-pink-600/20 border border-pink-500/30 text-pink-300 font-bold text-[11px] uppercase">
-              Refrescante & Proteico
-            </span>
-            <h3 className="text-xl sm:text-2xl font-black text-white">Milkshake de Açaí</h3>
-            <p className="text-xs sm:text-sm text-purple-200/80 leading-relaxed">
-              Refrescante, leve e com proteína! O milkshake de açaí é a escolha perfeita para matar a vontade de doce com saúde e sabor puro.
-            </p>
-            <div className="pt-2 flex items-center gap-2 text-xs text-pink-400 font-medium">
-              <CheckCircle2 className="h-4 w-4 text-pink-400" />
-              <span>Preparado com açaí artesanal e frutas</span>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Card 2: Crepioca Recheada */}
-        <motion.div
-          whileHover={{ y: -6 }}
-          className="p-6 sm:p-8 rounded-3xl bg-white/[0.03] backdrop-blur-md border border-white/10 hover:border-amber-500/40 hover:bg-white/[0.05] shadow-xl flex flex-col sm:flex-row items-center gap-6 group transition-all"
-        >
-          <div className="relative w-40 sm:w-44 h-48 flex-shrink-0 flex items-center justify-center">
-            <div className="absolute inset-0 bg-amber-500/15 rounded-full blur-xl" />
-            <img
-              src="/images/official/crepioca_delicia.png"
-              alt="Crepioca Recheada da Rose"
-              className="relative z-10 h-full w-auto object-contain group-hover:scale-105 transition-transform duration-500"
-            />
-          </div>
-
-          <div className="space-y-2.5 text-left flex-1">
-            <span className="inline-block px-3 py-1 rounded-full bg-amber-600/20 border border-amber-500/30 text-amber-300 font-bold text-[11px] uppercase">
-              Receita Tradicional
-            </span>
-            <h3 className="text-xl sm:text-2xl font-black text-white">Crepioca Recheada</h3>
-            <p className="text-xs sm:text-sm text-purple-200/80 leading-relaxed">
-              A autêntica crepioca brasileira crocante por fora e macia por dentro, com deliciosas opções de recheios doces ou salgados.
-            </p>
-            <div className="pt-2 flex items-center gap-2 text-xs text-amber-300 font-medium">
-              <CheckCircle2 className="h-4 w-4 text-amber-400" />
-              <span>Massa leve e rica em nutrientes</span>
-            </div>
-          </div>
-        </motion.div>
+                <div className="space-y-2 text-left flex-1 w-full">
+                  {item.categoryName && (
+                    <span className="inline-block px-3 py-1 rounded-full bg-[#FFF0F8] border border-[#FBC6E2] text-[#E6007A] font-bold text-[11px] uppercase">
+                      {item.categoryName}
+                    </span>
+                  )}
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="text-xl font-black text-[#1A0A1C] font-['Outfit']">
+                      {item.name}
+                    </h3>
+                    <span className="text-lg font-black text-[#7B1F82] font-['Outfit'] tabular-nums shrink-0">
+                      {formatCurrency(Number(item.precoBase || 0))}
+                    </span>
+                  </div>
+                  {item.description && (
+                    <p className="text-xs sm:text-sm text-[#5C4A5E] leading-relaxed">
+                      {item.description}
+                    </p>
+                  )}
+                  <div className="pt-1 text-xs text-[#4A801B] font-semibold">
+                    Disponível no cardápio da unidade
+                  </div>
+                </div>
+              </motion.div>
+            )
+          })}
+        </div>
       </div>
     </section>
   )

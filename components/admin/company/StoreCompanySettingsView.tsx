@@ -342,8 +342,8 @@ export default function StoreCompanySettingsView({ tenantId }: StoreCompanySetti
           </Card>
         </div>
 
-        {/* Coluna Lateral: Horários de Funcionamento (5 colunas) */}
-        <div className="lg:col-span-5">
+        {/* Coluna Lateral: Horários de Funcionamento & Férias (5 colunas) */}
+        <div className="lg:col-span-5 space-y-4">
           <Card className="p-5 rounded-3xl border border-purple-150 dark:border-white/15 bg-white dark:bg-[#160228]/95 space-y-3.5 shadow-xs dark:shadow-xl text-slate-900 dark:text-white">
             <div className="text-xs font-black text-purple-700 dark:text-pink-300 uppercase tracking-wider border-b border-purple-100 dark:border-white/10 pb-2.5">
               Horário de Funcionamento Semanal
@@ -391,6 +391,103 @@ export default function StoreCompanySettingsView({ tenantId }: StoreCompanySetti
                   </div>
                 )
               })}
+            </div>
+          </Card>
+
+          {/* Aviso Dinâmico de Férias / Encerramento Temporário */}
+          <Card className="p-5 rounded-3xl border border-amber-200 dark:border-amber-500/25 bg-amber-50/40 dark:bg-[#160228]/95 space-y-3.5 shadow-xs dark:shadow-xl text-slate-900 dark:text-white">
+            <div className="flex items-center justify-between gap-2 border-b border-amber-200/70 dark:border-white/10 pb-2.5">
+              <div className="text-xs font-black text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                Férias / Encerramento Temporário
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean((form.openingHours as any)?.vacation?.enabled)}
+                  onChange={(e) => {
+                    const prevVac = (form.openingHours as any)?.vacation || {}
+                    setForm({
+                      ...form,
+                      openingHours: {
+                        ...form.openingHours,
+                        vacation: {
+                          ...prevVac,
+                          enabled: e.target.checked,
+                          startDate: prevVac.startDate || '',
+                          endDate: prevVac.endDate || '',
+                          message: prevVac.message || '',
+                        },
+                      },
+                    })
+                  }}
+                  className="h-4 w-4 rounded accent-amber-600 cursor-pointer"
+                />
+                <span>Ativo</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold text-slate-700 dark:text-purple-200">
+                  Data Início
+                </Label>
+                <Input
+                  type="date"
+                  value={(form.openingHours as any)?.vacation?.startDate || ''}
+                  onChange={(e) => {
+                    const prevVac = (form.openingHours as any)?.vacation || {}
+                    setForm({
+                      ...form,
+                      openingHours: {
+                        ...form.openingHours,
+                        vacation: { ...prevVac, startDate: e.target.value },
+                      },
+                    })
+                  }}
+                  className="h-9 text-xs bg-white dark:bg-white/5 border-amber-200 dark:border-white/15 rounded-xl"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold text-slate-700 dark:text-purple-200">
+                  Data Fim
+                </Label>
+                <Input
+                  type="date"
+                  value={(form.openingHours as any)?.vacation?.endDate || ''}
+                  onChange={(e) => {
+                    const prevVac = (form.openingHours as any)?.vacation || {}
+                    setForm({
+                      ...form,
+                      openingHours: {
+                        ...form.openingHours,
+                        vacation: { ...prevVac, endDate: e.target.value },
+                      },
+                    })
+                  }}
+                  className="h-9 text-xs bg-white dark:bg-white/5 border-amber-200 dark:border-white/15 rounded-xl"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-[11px] font-bold text-slate-700 dark:text-purple-200">
+                Mensagem exibida no Site, QR Code e App (opcional)
+              </Label>
+              <Input
+                value={(form.openingHours as any)?.vacation?.message || ''}
+                onChange={(e) => {
+                  const prevVac = (form.openingHours as any)?.vacation || {}
+                  setForm({
+                    ...form,
+                    openingHours: {
+                      ...form.openingHours,
+                      vacation: { ...prevVac, message: e.target.value },
+                    },
+                  })
+                }}
+                placeholder="Ex: Em férias de 01/12/2026 a 01/02/2027. Voltamos em breve!"
+                className="h-9 text-xs bg-white dark:bg-white/5 border-amber-200 dark:border-white/15 rounded-xl"
+              />
             </div>
           </Card>
         </div>

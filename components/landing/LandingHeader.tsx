@@ -1,118 +1,133 @@
 'use client'
 
-import React, { useState } from 'react'
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
-import { LogIn, LayoutDashboard, Menu, X } from 'lucide-react'
-import { User } from '@/types'
+import React, { useState, useEffect } from 'react'
+import { LogIn, Menu, X } from 'lucide-react'
+import { DEFAULT_SITE_CONFIG, SiteConfig } from '@/types/siteConfig'
 
 interface LandingHeaderProps {
-  user: User | null
-  onOpenLogin?: () => void
-  onOpenPDV: () => void
+  config?: SiteConfig
 }
 
-export default function LandingHeader({ user, onOpenPDV }: LandingHeaderProps) {
+export default function LandingHeader({ config = DEFAULT_SITE_CONFIG }: LandingHeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [portalUrl, setPortalUrl] = useState('https://app.acaidarose.pt/login')
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const host = window.location.hostname.toLowerCase()
+      if (host === 'localhost' || host === '127.0.0.1') {
+        setPortalUrl('/login')
+      }
+    }
+  }, [])
 
   const scrollTo = (id: string) => {
     setMobileMenuOpen(false)
     const el = document.getElementById(id)
-    if (el) el.scrollIntoView({ behavior: 'smooth' })
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' })
+    } else if (typeof window !== 'undefined') {
+      window.location.href = `/site#${id}`
+    }
   }
 
+  const navBg = config.colors.navbarBg || '#530053'
+  const navAccent = config.colors.navbarAccent || '#5B9B23'
+
   return (
-    <header className="sticky top-0 z-50 bg-[#140124]/90 backdrop-blur-xl border-b border-white/10 px-4 sm:px-8 lg:px-12 py-3.5 shadow-2xl transition-all">
-      <div className="max-w-[1536px] mx-auto flex items-center justify-between">
-        {/* Logo da Marca */}
-        <Link href="/" className="flex items-center gap-3 group">
+    <header
+      style={{ backgroundColor: navBg }}
+      className="sticky top-0 z-50 border-b border-white/10 shadow-lg transition-all"
+    >
+      <div style={{ backgroundColor: navAccent }} className="h-1 w-full" />
+
+      <div className="max-w-[1536px] mx-auto px-4 sm:px-8 lg:px-12 py-3 flex items-center justify-between gap-4">
+        <a
+          href="/site"
+          onClick={(e) => {
+            if (typeof window !== 'undefined' && (window.location.pathname === '/' || window.location.pathname === '/site')) {
+              e.preventDefault()
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }
+          }}
+          className="flex items-center gap-3 group shrink-0"
+        >
           <img
-            src="/logo-oficial-1.png"
-            alt="Açaí da Rose"
-            className="h-10 sm:h-11 w-auto object-contain drop-shadow-md group-hover:scale-105 transition-transform"
+            src={config.header.logoUrl || '/logo-oficial-1.png'}
+            alt={config.header.brandName || 'Açaí da Rose'}
+            className="h-11 sm:h-12 w-auto object-contain drop-shadow-md group-hover:scale-105 transition-transform"
           />
-          <div className="text-left">
-            <div className="text-sm font-black text-white leading-tight tracking-tight uppercase">
-              Açaí da Rose
+          <div className="text-left hidden sm:block">
+            <div className="text-sm font-black text-white leading-tight tracking-tight uppercase font-['Outfit']">
+              {config.header.brandName}
             </div>
-            <div className="text-[10px] font-bold text-pink-400 leading-tight">
-              O sabor que abraça a alma
+            <div className="text-[10px] font-bold text-[#96E01C] leading-tight">
+              {config.header.slogan}
             </div>
           </div>
-        </Link>
+        </a>
 
-        {/* Navegação Desktop */}
-        <nav className="hidden md:flex items-center gap-7 text-xs font-bold text-purple-200/80">
+        <nav className="hidden lg:flex items-center gap-7 text-xs font-bold text-white/95 uppercase tracking-wider">
           <button
             type="button"
-            onClick={() => scrollTo('produtos')}
-            className="hover:text-pink-300 transition cursor-pointer"
+            onClick={() => scrollTo('topo')}
+            className="hover:text-[#96E01C] transition cursor-pointer"
           >
-            Nossos Açaís
+            Início
           </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('sobre')}
-            className="hover:text-pink-300 transition cursor-pointer"
-          >
-            Sobre Nós
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('especiais')}
-            className="hover:text-pink-300 transition cursor-pointer"
-          >
-            Especialidades
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('qualidade')}
-            className="hover:text-pink-300 transition cursor-pointer"
-          >
-            Qualidade
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('franquia')}
-            className="hover:text-pink-300 transition cursor-pointer"
-          >
-            Franquia
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('loja')}
-            className="hover:text-pink-300 transition cursor-pointer"
-          >
-            Nossa Loja
-          </button>
+          {config.sectionsEnabled.about !== false && (
+            <button
+              type="button"
+              onClick={() => scrollTo('sobre')}
+              className="hover:text-[#96E01C] transition cursor-pointer"
+            >
+              Sobre Nós
+            </button>
+          )}
+          {config.sectionsEnabled.franchise !== false && (
+            <button
+              type="button"
+              onClick={() => scrollTo('franquia')}
+              className="hover:text-[#96E01C] transition cursor-pointer"
+            >
+              Seja um Franchisado
+            </button>
+          )}
+          {config.sectionsEnabled.showcase !== false && (
+            <button
+              type="button"
+              onClick={() => scrollTo('produtos')}
+              className="hover:text-[#96E01C] transition cursor-pointer"
+            >
+              Nossos Produtos
+            </button>
+          )}
+          {config.sectionsEnabled.location !== false && (
+            <button
+              type="button"
+              onClick={() => scrollTo('loja')}
+              className="hover:text-[#96E01C] transition cursor-pointer"
+            >
+              Contatos
+            </button>
+          )}
         </nav>
 
-        {/* Botão de Acesso & Botão Mobile */}
         <div className="flex items-center gap-2.5">
-          {user ? (
-            <Button
-              onClick={onOpenPDV}
-              className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-pink-600/20 hover:bg-pink-600/30 border border-pink-500/40 text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-md"
+          {config.header.showPortalButton !== false && (
+            <a
+              href={portalUrl}
+              className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-xs flex items-center gap-2 cursor-pointer transition-all"
             >
-              <LayoutDashboard className="h-4 w-4 text-pink-400" />
-              <span className="hidden sm:inline">Aceder ao PDV</span>
-              <span className="sm:hidden">PDV</span>
-            </Button>
-          ) : (
-            <Link
-              href="/login"
-              className="h-9 sm:h-10 px-3.5 sm:px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/20 text-purple-100 hover:text-white font-bold text-xs flex items-center gap-2 cursor-pointer shadow-md transition-all hover:border-pink-500/40"
-            >
-              <LogIn className="h-4 w-4 text-pink-400" />
-              <span>Portal da Equipa</span>
-            </Link>
+              <LogIn className="h-4 w-4 text-[#96E01C]" />
+              <span>{config.header.portalLabel || 'Portal da Equipa'}</span>
+            </a>
           )}
 
-          {/* Toggle Menu Mobile */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 rounded-xl bg-white/5 border border-white/15 text-purple-200 hover:text-white transition"
+            className="lg:hidden p-2 rounded-xl bg-white/10 border border-white/20 text-white hover:bg-white/20 transition"
             aria-label="Abrir menu de navegação"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -120,51 +135,30 @@ export default function LandingHeader({ user, onOpenPDV }: LandingHeaderProps) {
         </div>
       </div>
 
-      {/* Dropdown Menu Mobile */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-white/10 mt-3 pt-3 pb-2 space-y-1.5 text-left">
-          <button
-            type="button"
-            onClick={() => scrollTo('produtos')}
-            className="w-full px-3 py-2 rounded-lg text-xs font-bold text-purple-200 hover:text-white hover:bg-white/5 text-left transition"
-          >
-            Nossos Açaís
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('sobre')}
-            className="w-full px-3 py-2 rounded-lg text-xs font-bold text-purple-200 hover:text-white hover:bg-white/5 text-left transition"
-          >
-            Sobre Nós
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('especiais')}
-            className="w-full px-3 py-2 rounded-lg text-xs font-bold text-purple-200 hover:text-white hover:bg-white/5 text-left transition"
-          >
-            Especialidades
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('qualidade')}
-            className="w-full px-3 py-2 rounded-lg text-xs font-bold text-purple-200 hover:text-white hover:bg-white/5 text-left transition"
-          >
-            Qualidade
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('franquia')}
-            className="w-full px-3 py-2 rounded-lg text-xs font-bold text-purple-200 hover:text-white hover:bg-white/5 text-left transition"
-          >
-            Seja um Franchisado
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollTo('loja')}
-            className="w-full px-3 py-2 rounded-lg text-xs font-bold text-purple-200 hover:text-white hover:bg-white/5 text-left transition"
-          >
-            Nossa Loja em Torres Novas
-          </button>
+        <div
+          style={{ backgroundColor: '#430043' }}
+          className="lg:hidden border-t border-white/10 px-4 pt-3 pb-3 space-y-1 text-left"
+        >
+          {[
+            { id: 'sobre', label: 'Sobre Nós', show: config.sectionsEnabled.about !== false },
+            { id: 'franquia', label: 'Seja um Franchisado', show: config.sectionsEnabled.franchise !== false },
+            { id: 'produtos', label: 'Nossos Produtos', show: config.sectionsEnabled.showcase !== false },
+            { id: 'especiais', label: 'Especialidades', show: config.sectionsEnabled.specials !== false },
+            { id: 'qualidade', label: 'Qualidade', show: config.sectionsEnabled.quality !== false },
+            { id: 'loja', label: 'Contatos & Lojas', show: config.sectionsEnabled.location !== false },
+          ]
+            .filter((i) => i.show)
+            .map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => scrollTo(item.id)}
+                className="w-full px-3 py-2.5 rounded-lg text-xs font-bold text-white/90 hover:text-[#96E01C] hover:bg-white/10 text-left uppercase tracking-wide transition"
+              >
+                {item.label}
+              </button>
+            ))}
         </div>
       )}
     </header>

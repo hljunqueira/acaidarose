@@ -24,10 +24,19 @@ import CustomerOrderLiveTracker from '@/components/menu/CustomerOrderLiveTracker
 import { Info, Clock } from 'lucide-react'
 import { useCustomerTheme } from '@/lib/hooks/useIsolatedTheme'
 import { subscribeCatalogSync } from '@/lib/utils/catalogSync'
+import { getActiveVacationNotice } from '@/lib/utils/storeVacation'
 
 function checkStoreOpenStatus(openingHours: any): { isOpen: boolean; scheduleText: string } {
   if (!openingHours) return { isOpen: true, scheduleText: '' }
   try {
+    const vacation = getActiveVacationNotice(openingHours)
+    if (vacation) {
+      return {
+        isOpen: false,
+        scheduleText: `Em férias de ${vacation.startFormatted} a ${vacation.endFormatted}`,
+      }
+    }
+
     const formatter = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Europe/Lisbon',
       hour: 'numeric',

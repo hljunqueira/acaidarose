@@ -41,6 +41,7 @@ export type AppViewId =
   | 'store_requests'
   | 'franchise_requests'
   | 'loyalty_cashback'
+  | 'site_management'
   | 'supply_hub'
   | 'analytics_overview'
   | 'analytics_products'
@@ -75,6 +76,7 @@ const VIEW_ICONS: Record<AppViewId, any> = {
   store_requests: Sparkles,
   franchise_requests: Building2,
   loyalty_cashback: Gift,
+  site_management: Globe,
   supply_hub: Truck,
   analytics_overview: TrendingUp,
   analytics_products: BarChart3,
@@ -195,7 +197,7 @@ export default function AppSidebar({
 
   const getGroupForView = (v: AppViewId): string => {
     if (['dev_hub', 'prevention_center', 'audit_logs', 'manuals_admin'].includes(v)) return 'devHub'
-    if (['franchise', 'franchise_candidates', 'store_requests', 'franchise_requests', 'supply_hub'].includes(v)) return 'franchise'
+    if (['franchise', 'franchise_candidates', 'store_requests', 'franchise_requests', 'loyalty_cashback', 'site_management', 'supply_hub'].includes(v)) return 'franchise'
     if (['analytics_overview', 'analytics_products', 'analytics_toppings'].includes(v)) return 'analytics'
     if (['pdv', 'qrcode', 'orders_history', 'tables'].includes(v)) return 'salon'
     if (['menu', 'menu_categories', 'menu_menus', 'menu_highlights', 'menu_schedules', 'menu_languages'].includes(v)) return 'menu'
@@ -280,6 +282,12 @@ export default function AppSidebar({
             id: 'loyalty_cashback',
             label: 'Gerenciamento Cashback',
             subtitle: 'Regras, Prémios & Campanhas',
+            show: true,
+          },
+          {
+            id: 'site_management',
+            label: 'Gerenciamento Site',
+            subtitle: 'Apresentação, Fotos, Cores & Seções',
             show: true,
           },
         ],
@@ -392,6 +400,12 @@ export default function AppSidebar({
             id: 'loyalty_cashback',
             label: 'Gerenciamento Cashback',
             subtitle: 'Regras, Prémios & Campanhas',
+            show: true,
+          },
+          {
+            id: 'site_management',
+            label: 'Gerenciamento Site',
+            subtitle: 'Apresentação, Fotos, Cores & Seções',
             show: true,
           },
         ],

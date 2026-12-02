@@ -1,150 +1,254 @@
 'use client'
 
 import React from 'react'
+import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { Heart, Smartphone, Award, TrendingUp } from 'lucide-react'
+import { Heart, Smartphone, Award, TrendingUp, ArrowRight } from 'lucide-react'
+import { DEFAULT_SITE_CONFIG, SiteConfig } from '@/types/siteConfig'
 
-export default function LandingAboutAcai() {
+interface LandingAboutAcaiProps {
+  config?: SiteConfig
+}
+
+export default function LandingAboutAcai({ config = DEFAULT_SITE_CONFIG }: LandingAboutAcaiProps) {
+  const ab = config.about || DEFAULT_SITE_CONFIG.about
+  const tl = config.timeline || DEFAULT_SITE_CONFIG.timeline
+  const cb = ab.cashbackApp || DEFAULT_SITE_CONFIG.about.cashbackApp
+
   return (
-    <section id="sobre" className="max-w-[1536px] mx-auto px-6 sm:px-12 lg:px-16 py-16 sm:py-20 space-y-12">
+    <section
+      id="sobre"
+      style={{ backgroundColor: config.colors.aboutBg || '#F6ECF7' }}
+      className="py-16 sm:py-20 border-y border-[#E6CBE9]"
+    >
+      <div className="max-w-[1536px] mx-auto px-6 sm:px-12 lg:px-16 space-y-10">
+        {/* Título da Seção */}
+        <div className="text-left space-y-2 border-b border-[#E6CBE9] pb-4">
+          <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#E6007A]">
+            {ab.eyebrow}
+          </span>
+          <h2 className="text-3xl sm:text-5xl font-black text-[#1A0A1C] tracking-tight font-['Outfit']">
+            {ab.title}
+          </h2>
+        </div>
 
-      {/* Título da Seção */}
-      <div className="text-left space-y-2 border-b border-white/10 pb-4">
-        <span className="text-sm font-black uppercase tracking-wider text-pink-400">
-          Nossa História
-        </span>
-        <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-          Sobre Nós
-        </h2>
-      </div>
+        {/* Grid Principal */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Coluna Visual */}
+          <motion.div
+            initial={{ opacity: 0, x: -24 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="lg:col-span-5 relative space-y-4"
+          >
+            <div className="relative rounded-3xl overflow-hidden border border-[#E6CBE9] shadow-[0_12px_32px_-8px_rgba(123,31,130,0.16)] group h-[400px] sm:h-[480px] lg:h-[520px] bg-white">
+              <img
+                src={ab.photoUrl || '/images/official/banner_sobre_nos.jpg'}
+                onError={(e) => {
+                  ;(e.target as HTMLImageElement).src = '/images/acai_500g.jpg'
+                }}
+                alt={ab.foundersTitle}
+                className="w-full h-full object-cover object-[63%_center] group-hover:scale-105 transition-transform duration-700 block"
+              />
 
-      {/* Grid Principal com UX Aprimorada */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/20 pointer-events-none" />
 
-        {/* Coluna Visual: Foto com Enquadramento Focado e Bordas Premium */}
-        <motion.div
-          initial={{ opacity: 0, x: -30 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-          className="lg:col-span-5 relative space-y-4"
-        >
-          <div className="relative rounded-3xl overflow-hidden border-2 border-pink-500/40 shadow-2xl shadow-purple-950/70 ring-1 ring-white/15 group h-[400px] sm:h-[480px] lg:h-[520px]">
-            <img
-              src="/images/official/banner_sobre_nos.jpg"
-              onError={(e) => {
-                ; (e.target as HTMLImageElement).src = '/images/acai_500g.jpg'
-              }}
-              alt="Rose e Valdair - Fundadores do Açaí da Rose"
-              className="w-full h-full object-cover object-[63%_center] group-hover:scale-105 transition-transform duration-700 block"
-            />
+              {ab.badgeText && (
+                <div className="absolute top-4 left-4">
+                  <span className="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md border border-[#E6CBE9] text-[#4A0E4E] text-xs font-bold shadow-md">
+                    {ab.badgeText}
+                  </span>
+                </div>
+              )}
 
-            {/* Gradiente sutil para legibilidade dos badges */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
-
-            {/* Badge Flutuante Superior */}
-            <div className="absolute top-4 left-4">
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white text-xs font-bold shadow-lg">
-                <span>🇧🇷</span>
-                <span className="text-pink-300 font-semibold">Do Brasil para Portugal</span>
-                <span>🇵🇹</span>
-              </span>
+              <div className="absolute bottom-4 left-4 right-4 p-4 rounded-2xl bg-white/95 backdrop-blur-md border border-[#E6CBE9] shadow-xl text-left space-y-1">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-base font-black text-[#1A0A1C] font-['Outfit']">
+                    {ab.foundersTitle}
+                  </h4>
+                  {ab.foundersTag && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E6007A] bg-[#FFF0F8] px-2.5 py-0.5 rounded-md">
+                      <Heart className="w-3 h-3 fill-[#E6007A] text-[#E6007A]" />
+                      {ab.foundersTag}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#5C4A5E] leading-snug">{ab.foundersSubtitle}</p>
+              </div>
             </div>
 
-            {/* Card Flutuante Inferior com Informações dos Fundadores */}
-            <div className="absolute bottom-4 left-4 right-4 p-4 rounded-2xl bg-black/65 backdrop-blur-md border border-white/15 shadow-xl text-left space-y-1">
-              <div className="flex items-center justify-between">
-                <h4 className="text-base font-black text-white">Valdair & Rose</h4>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-pink-400 bg-pink-500/20 px-2 py-0.5 rounded-md">
-                  <Heart className="w-3 h-3 fill-pink-400 text-pink-400" />
-                  Fundadores
-                </span>
+            {/* Mini-Badges de Estatísticas */}
+            {ab.stats && ab.stats.length > 0 && (
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                {ab.stats.map((st, i) => (
+                  <div
+                    key={i}
+                    className="p-3.5 rounded-2xl bg-white border border-[#E6CBE9] shadow-xs"
+                  >
+                    <div
+                      style={{ color: st.color || '#7B1F82' }}
+                      className="text-base sm:text-lg font-black font-['Outfit']"
+                    >
+                      {st.value}
+                    </div>
+                    <div className="text-[11px] text-[#5C4A5E] font-medium">{st.label}</div>
+                  </div>
+                ))}
               </div>
-              <p className="text-xs text-purple-200/90 leading-snug">
-                Oferecendo a experiência autêntica do açaí brasileiro puro com cuidado e carinho.
+            )}
+          </motion.div>
+
+          {/* Coluna de Texto & Diferenciais */}
+          <motion.div
+            initial={{ opacity: 0, x: 24 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="lg:col-span-7 space-y-5 text-left"
+          >
+            <div className="space-y-3">
+              <h3 className="text-2xl sm:text-3xl font-black text-[#7B1F82] leading-snug font-['Outfit']">
+                {ab.headline}
+              </h3>
+              <p className="text-sm sm:text-base text-[#5C4A5E] leading-relaxed font-normal">
+                {ab.description}
               </p>
             </div>
+
+            <div className="space-y-3 pt-1">
+              {(ab.highlights || []).slice(0, 1).map((hl, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 rounded-2xl bg-white border border-[#E6CBE9] hover:border-[#7B1F82]/40 transition flex items-start gap-4 shadow-xs"
+                >
+                  <div className="p-2.5 rounded-xl bg-[#FBF5FC] text-[#7B1F82] shrink-0 mt-0.5">
+                    <Award className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-0.5 text-left">
+                    <h4 className="text-sm font-black text-[#1A0A1C]">{hl.title}</h4>
+                    <p className="text-xs sm:text-sm text-[#5C4A5E] leading-relaxed">{hl.desc}</p>
+                  </div>
+                </div>
+              ))}
+
+              {/* Card do App Cashback com Selos iOS e Android */}
+              {cb.enabled !== false && (
+                <div className="p-4 rounded-2xl bg-white border border-[#FBC6E2] hover:border-[#E6007A]/40 transition flex flex-col gap-3 shadow-xs">
+                  <div className="flex items-start gap-4">
+                    <div className="p-2.5 rounded-xl bg-[#FFF0F8] text-[#E6007A] shrink-0 mt-0.5">
+                      <Smartphone className="w-5 h-5" />
+                    </div>
+                    <div className="space-y-0.5 text-left flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="text-sm font-black text-[#1A0A1C]">{cb.title}</h4>
+                        {cb.badgeText && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#F6FDE9] border border-[#D7F2A6] text-[#4A801B] text-[10px] font-bold uppercase tracking-wide">
+                            {cb.badgeText}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#5C4A5E] leading-relaxed">
+                        {cb.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  {cb.showBadges !== false && (
+                    <div className="flex flex-wrap items-center gap-3 pl-0 sm:pl-14 pt-1">
+                      {cb.iosUrl ? (
+                        <a
+                          href={cb.iosUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="transition hover:scale-105"
+                        >
+                          <img
+                            src="/images/official/badge-app-store.svg"
+                            alt="App Store (iOS)"
+                            className="h-10 sm:h-11 w-auto"
+                          />
+                        </a>
+                      ) : (
+                        <img
+                          src="/images/official/badge-app-store.svg"
+                          alt="App Store (iOS) — Em breve"
+                          className="h-10 sm:h-11 w-auto select-none opacity-95"
+                        />
+                      )}
+
+                      {cb.androidUrl ? (
+                        <a
+                          href={cb.androidUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="transition hover:scale-105"
+                        >
+                          <img
+                            src="/images/official/badge-google-play.svg"
+                            alt="Google Play (Android)"
+                            className="h-10 sm:h-11 w-auto"
+                          />
+                        </a>
+                      ) : (
+                        <img
+                          src="/images/official/badge-google-play.svg"
+                          alt="Google Play (Android) — Em breve"
+                          className="h-10 sm:h-11 w-auto select-none opacity-95"
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {(ab.highlights || []).slice(1).map((hl, idx) => (
+                <div
+                  key={idx}
+                  className="p-4 rounded-2xl bg-white border border-[#D7F2A6] hover:border-[#5B9B23]/50 transition flex items-start gap-4 shadow-xs"
+                >
+                  <div className="p-2.5 rounded-xl bg-[#F6FDE9] text-[#5B9B23] shrink-0 mt-0.5">
+                    <TrendingUp className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-0.5 text-left">
+                    <h4 className="text-sm font-black text-[#1A0A1C]">{hl.title}</h4>
+                    <p className="text-xs sm:text-sm text-[#5C4A5E] leading-relaxed">{hl.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {ab.closingBanner && (
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#FBF5FC] via-[#FFF0F8] to-[#F6FDE9] border border-[#E6CBE9] text-[#591360] font-bold text-xs sm:text-sm flex items-center justify-between gap-4">
+                <span>{ab.closingBanner}</span>
+                <Heart className="w-5 h-5 text-[#E6007A] fill-[#E6007A] shrink-0 hidden sm:block" />
+              </div>
+            )}
+          </motion.div>
+        </div>
+
+        {/* Botão Destacado "Ver Nossa Trajetória" (abaixo do grid principal) */}
+        {tl.showButton !== false && (
+          <div className="pt-2">
+            <Link
+              href="/site/trajetoria"
+              className="w-full p-5 sm:p-6 rounded-3xl bg-white hover:bg-[#FFF7FC] border-2 border-[#E6CBE9] hover:border-[#E6007A]/60 shadow-[0_6px_24px_-6px_rgba(123,31,130,0.12)] flex flex-col sm:flex-row items-center justify-between gap-4 transition-all group"
+            >
+              <div className="text-center sm:text-left">
+                <div className="text-base sm:text-lg font-black text-[#1A0A1C] group-hover:text-[#7B1F82] font-['Outfit'] transition-colors">
+                  {tl.buttonLabel || 'Ver Nossa Trajetória'}
+                </div>
+                {tl.buttonSubtitle && (
+                  <p className="text-xs sm:text-sm text-[#5C4A5E] mt-0.5">{tl.buttonSubtitle}</p>
+                )}
+              </div>
+              <span className="h-11 px-6 rounded-2xl bg-gradient-to-r from-[#7B1F82] to-[#E6007A] text-white font-bold text-xs sm:text-sm inline-flex items-center gap-2 shrink-0 shadow-md group-hover:scale-[1.03] transition-transform">
+                <span>{tl.buttonLabel || 'Ver Nossa Trajetória'}</span>
+                <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
+              </span>
+            </Link>
           </div>
-
-          {/* Mini-Badges de Destaque */}
-          <div className="grid grid-cols-3 gap-2.5 text-center">
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
-              <div className="text-base sm:text-lg font-black text-pink-400">2023</div>
-              <div className="text-[11px] text-purple-200/80 font-medium">Fundação</div>
-            </div>
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
-              <div className="text-base sm:text-lg font-black text-white">100%</div>
-              <div className="text-[11px] text-purple-200/80 font-medium">Fruta Pura</div>
-            </div>
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
-              <div className="text-base sm:text-lg font-black text-emerald-400">App</div>
-              <div className="text-[11px] text-purple-200/80 font-medium">Cashback</div>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Coluna de Texto & Linha do Tempo */}
-        <motion.div
-          initial={{ opacity: 0, x: 30 }}
-          whileInView={{ opacity: 1, x: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
-          className="lg:col-span-7 space-y-6 text-left"
-        >
-          <div className="space-y-3">
-            <h3 className="text-2xl sm:text-3xl font-black text-pink-200 leading-snug">
-              O sabor do Brasil no coração de Portugal, com sabor autêntico, irresistível e cheio de personalidade.
-            </h3>
-            <p className="text-sm sm:text-base text-purple-200/90 leading-relaxed font-normal">
-              Fundado por <b>Rose e Valdair</b>, o negócio começou com um propósito enorme: oferecer uma experiência única com o açaí — aquele que respeita as raízes brasileiras, a tradição da fruta pura e um cuidado artesanal em cada detalhe.
-            </p>
-          </div>
-
-          {/* Cards de Etapas / Diferenciais de UX */}
-          <div className="space-y-3 pt-1">
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-pink-500/30 transition flex items-start gap-4">
-              <div className="p-2.5 rounded-xl bg-pink-500/20 text-pink-400 flex-shrink-0 mt-0.5">
-                <Award className="w-5 h-5" />
-              </div>
-              <div className="space-y-0.5 text-left">
-                <h4 className="text-sm font-black text-white">Sabor Puro & Conexão</h4>
-                <p className="text-xs sm:text-sm text-purple-200/80 leading-relaxed">
-                  Conquistamos o paladar e o carinho dos clientes mantendo a integridade da fruta e receitas originais sem misturas artificiais.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-purple-500/30 transition flex items-start gap-4">
-              <div className="p-2.5 rounded-xl bg-purple-500/20 text-purple-300 flex-shrink-0 mt-0.5">
-                <Smartphone className="w-5 h-5" />
-              </div>
-              <div className="space-y-0.5 text-left">
-                <h4 className="text-sm font-black text-white">Inovação com App & Fidelidade (2024)</h4>
-                <p className="text-xs sm:text-sm text-purple-200/80 leading-relaxed">
-                  Lançamos nosso próprio aplicativo com cashback, pontos e benefícios exclusivos para premiar cada visita.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 hover:border-emerald-500/30 transition flex items-start gap-4">
-              <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 flex-shrink-0 mt-0.5">
-                <TrendingUp className="w-5 h-5" />
-              </div>
-              <div className="space-y-0.5 text-left">
-                <h4 className="text-sm font-black text-white">Expansão & Franquias</h4>
-                <p className="text-xs sm:text-sm text-purple-200/80 leading-relaxed">
-                  Hoje somos um estilo de vida em expansão por Portugal e Europa, com modelo de franquias validado e rentável.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Faixa Conclusiva */}
-          <div className="p-4.5 rounded-2xl bg-gradient-to-r from-pink-600/25 via-fuchsia-600/20 to-purple-600/25 border border-pink-500/40 text-white font-bold text-xs sm:text-sm shadow-lg flex items-center justify-between gap-4">
-            <span>Açaí da Rose · Do Brasil para a Europa com amor, inovação e propósito.</span>
-            <Heart className="w-5 h-5 text-pink-400 fill-pink-400 flex-shrink-0 hidden sm:block" />
-          </div>
-        </motion.div>
+        )}
       </div>
     </section>
   )

@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
 import { toast, Toaster } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -81,13 +80,13 @@ export default function LoginPage() {
 
           {/* Top: Voltar ao Site */}
           <div className="relative z-10 flex items-center justify-start">
-            <Link
-              href="/"
+            <a
+              href="https://acaidarose.pt"
               className="inline-flex items-center gap-2 text-xs font-medium text-gray-300 hover:text-white transition px-3.5 py-2 rounded-xl bg-[#0A0612]/80 border border-[#2A1E3D] hover:border-purple-500/50 cursor-pointer backdrop-blur-xs"
             >
               <ArrowLeft className="h-4 w-4 text-purple-400" />
               <span>Voltar ao Site</span>
-            </Link>
+            </a>
           </div>
 
           {/* Centro: Identificação Corporativa Clean - Portal da Equipa */}

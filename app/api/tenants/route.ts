@@ -6,6 +6,26 @@ import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository'
 
 export const dynamic = 'force-dynamic'
 
+function toPublicTenantDto(t: any) {
+  return {
+    id: t.id,
+    name: t.name,
+    slug: t.slug,
+    companyName: t.companyName || null,
+    address: t.address || null,
+    city: t.city || null,
+    postalCode: t.postalCode || null,
+    phone: t.phone || null,
+    openingHours: t.openingHours || null,
+    aboutText: t.aboutText || null,
+    instagramUrl: t.instagramUrl || null,
+    googleMapsUrl: t.googleMapsUrl || null,
+    currency: t.currency || 'EUR',
+    isHeadquarters: !!t.isHeadquarters,
+    active: t.active !== false,
+  }
+}
+
 export async function GET(request: NextRequest) {
   try {
     const user = await getAuthUser(request)
@@ -17,12 +37,22 @@ export async function GET(request: NextRequest) {
       const disabledSet = new Set(cfg.disabled_tenant_ids || [])
       tenants = tenants.filter((t) => t.active !== false && !disabledSet.has(t.id))
       return NextResponse.json(
-        { tenants },
+        { tenants: user ? tenants : tenants.map(toPublicTenantDto) },
         { status: 200, headers: { 'Cache-Control': 'no-store, max-age=0' } }
       )
     }
 
-    if (user && user.role !== 'SUPER_ADMIN' && user.role !== 'FRANCHISOR_ADMIN') {
+    if (!user) {
+      const activePublicTenants = tenants
+        .filter((t) => t.active !== false)
+        .map(toPublicTenantDto)
+      return NextResponse.json(
+        { tenants: activePublicTenants },
+        { status: 200, headers: { 'Cache-Control': 'no-store, max-age=0' } }
+      )
+    }
+
+    if (user.role !== 'SUPER_ADMIN' && user.role !== 'FRANCHISOR_ADMIN') {
       const userTenants = tenants.filter((t) => t.id === user.tenantId)
       return jsonResponse({ tenants: userTenants })
     }

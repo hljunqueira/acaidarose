@@ -42,6 +42,7 @@ export interface CatalogOptionGroup {
   subtitleEs?: string | null;
   maxQty?: number;
   additionalPrice?: number;
+  displayOrder?: number;
   active?: boolean;
   options?: CatalogOptionItem[];
 }
@@ -56,15 +57,18 @@ export interface CatalogContainer {
   descriptionEs?: string | null;
   weightGrams?: number | null;
   precoBase: number;
+  price?: number;
   image?: string | null;
   videoUrl?: string | null;
   videoPoster?: string | null;
+  availableHours?: any;
   displayOrder?: number;
   active: boolean;
   isAvailableInStore?: boolean;
   isCategoryPaused?: boolean;
   categoryName?: string;
   categoryId?: string | null;
+  productType?: 'CONTAINER' | 'ITEM';
   menuId?: string | null;
   optionGroups?: CatalogOptionGroup[];
 }
@@ -75,7 +79,7 @@ export interface CatalogResponse {
   containers: CatalogContainer[];
   tenantId: string;
   tenantName: string;
-  tenantOpeningHours?: Record<string, { open: string; close: string; closed?: boolean }> | null;
+  tenantOpeningHours?: Record<string, any> | null;
 }
 
 export function useMenu(tenantId?: string | null) {
@@ -87,7 +91,7 @@ export function useMenu(tenantId?: string | null) {
       });
       return res.data as CatalogResponse;
     },
-    staleTime: 1000 * 60 * 3,
+    staleTime: 1000 * 60,
     retry: 2,
   });
 }

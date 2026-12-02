@@ -90,6 +90,66 @@ export function middleware(request: NextRequest) {
     return response
   }
 
+  // Identifica se a requisição é direcionada ao domínio institucional (acaidarose.pt / www.acaidarose.pt)
+  const isInstitutionalDomain = hostname === 'acaidarose.pt' || hostname === 'www.acaidarose.pt'
+
+  if (isInstitutionalDomain) {
+    const { pathname } = request.nextUrl
+
+    // Arquivos estáticos, mídias, APIs e rotas de QR Code / TV / Recibo passam diretamente
+    if (
+      pathname.startsWith('/_next') ||
+      pathname.startsWith('/api') ||
+      pathname.startsWith('/uploads') ||
+      pathname.startsWith('/images') ||
+      pathname.startsWith('/videos') ||
+      pathname.startsWith('/menu') ||
+      pathname.startsWith('/chamada') ||
+      pathname.startsWith('/tv') ||
+      pathname.startsWith('/receipt') ||
+      pathname.startsWith('/privacidade') ||
+      pathname.startsWith('/eliminar-conta') ||
+      pathname.startsWith('/links') ||
+      pathname === '/favicon.ico' ||
+      /\.(png|jpe?g|gif|svg|ico|webp|mp4|webm|woff2?|ttf|eot|css|js|map|xml|txt)$/i.test(pathname)
+    ) {
+      return applySecurityHeaders(NextResponse.next())
+    }
+
+    // Redirects 301 de URLs legadas do WordPress para preservar SEO e links antigos
+    const legacyRedirects: Record<string, string> = {
+      '/index.html': '/',
+      '/products.html': '/#produtos',
+      '/about-us.html': '/#sobre',
+      '/franchising.html': '/#franquia',
+      '/contact.html': '/#loja',
+    }
+    const lowerPath = pathname.toLowerCase()
+    if (legacyRedirects[lowerPath]) {
+      return applySecurityHeaders(
+        NextResponse.redirect(new URL(legacyRedirects[lowerPath], 'https://acaidarose.pt'), 301)
+      )
+    }
+
+    // Acesso a /login no domínio institucional direciona para o portal oficial app.acaidarose.pt/login
+    if (lowerPath === '/login' || lowerPath.startsWith('/admin') || lowerPath.startsWith('/pdv')) {
+      return applySecurityHeaders(
+        NextResponse.redirect(new URL(pathname + request.nextUrl.search, 'https://app.acaidarose.pt'), 307)
+      )
+    }
+
+    // Raiz (/) e /trajetoria reescrevem internamente para /site e /site/trajetoria
+    if (pathname === '/' || pathname === '/site') {
+      const response = NextResponse.rewrite(new URL('/site', request.url))
+      return applySecurityHeaders(response)
+    }
+
+    if (lowerPath === '/trajetoria' || lowerPath === '/site/trajetoria') {
+      const response = NextResponse.rewrite(new URL('/site/trajetoria', request.url))
+      return applySecurityHeaders(response)
+    }
+  }
+
   return applySecurityHeaders(NextResponse.next())
 }
 

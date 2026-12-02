@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import { Toaster, toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/lib/stores/authStore'
@@ -8,20 +9,8 @@ import { useFranchiseStore } from '@/lib/stores/franchiseStore'
 import { Tenant, User } from '@/types'
 import { LogOut, Globe, Menu } from 'lucide-react'
 
-// Componentes da Landing Page Oficial
-import LandingHeader from '@/components/landing/LandingHeader'
-import LandingHero from '@/components/landing/LandingHero'
-import LandingShowcase from '@/components/landing/LandingShowcase'
-import LandingAboutAcai from '@/components/landing/LandingAboutAcai'
-import LandingSpecials from '@/components/landing/LandingSpecials'
-import LandingQuality from '@/components/landing/LandingQuality'
-import LandingFranchise from '@/components/landing/LandingFranchise'
-import LandingLocation from '@/components/landing/LandingLocation'
-import LandingFooter from '@/components/landing/LandingFooter'
-
 import ThemeToggle from '@/components/layout/ThemeToggle'
 import StoreNotificationCenter from '@/components/layout/StoreNotificationCenter'
-import PortugalLiveClock from '@/components/layout/PortugalLiveClock'
 
 // Componentes do PDV & Admin
 import AppSidebar, { AppViewId } from '@/components/layout/AppSidebar'
@@ -42,6 +31,7 @@ import FranchiseCandidatesView from '@/components/admin/franchise/FranchiseCandi
 import StoreRequestsView from '@/components/admin/franchise/StoreRequestsView'
 import FranchiseRequestsView from '@/components/admin/franchise/FranchiseRequestsView'
 import CashbackManagementView from '@/components/admin/loyalty/CashbackManagementView'
+import SiteManagementView from '@/components/admin/site/SiteManagementView'
 import StoreCompanySettingsView from '@/components/admin/company/StoreCompanySettingsView'
 import UsersAdmin from '@/components/admin/users/UsersAdmin'
 import PrinterSettingsView from '@/components/admin/printers/PrinterSettingsView'
@@ -64,6 +54,7 @@ import AppHelpFloatingButton from '@/components/layout/AppHelpFloatingButton'
 import { useAdminTheme } from '@/lib/hooks/useIsolatedTheme'
 
 export default function HomePage() {
+  const router = useRouter()
   const { user, logout, checkAuth, authFetch } = useAuthStore()
   const { currentTenant, setCurrentTenant } = useFranchiseStore()
   const { isDark: isAdminDark } = useAdminTheme()
@@ -80,7 +71,8 @@ export default function HomePage() {
       }
     }
   }, [isAdminDark])
-  const [appMode, setAppMode] = useState<'LANDING' | 'PDV'>('LANDING')
+
+  const [authChecked, setAuthChecked] = useState(false)
 
   // Estados do PDV
   const [view, setView] = useState<AppViewId>('qrcode')
@@ -89,8 +81,20 @@ export default function HomePage() {
   const [tenantsList, setTenantsList] = useState<Tenant[]>([])
 
   useEffect(() => {
-    checkAuth()
+    let active = true
+    checkAuth().finally(() => {
+      if (active) setAuthChecked(true)
+    })
+    return () => {
+      active = false
+    }
   }, [checkAuth])
+
+  useEffect(() => {
+    if (authChecked && !user) {
+      router.replace('/login')
+    }
+  }, [authChecked, user, router])
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -116,7 +120,6 @@ export default function HomePage() {
 
   useEffect(() => {
     if (user) {
-      setAppMode('PDV')
       authFetch('/api/tenants')
         .then((res) => res.json())
         .then((data) => {
@@ -159,32 +162,17 @@ export default function HomePage() {
   }
 
   // =========================================================================
-  // MODO 1: LANDING PAGE INSTITUCIONAL OFICIAL (RAIZ /)
+  // GUARDA DE SESSÃO: APP.ACAIDAROSE.PT REDIRECIONA ANÓNIMOS PARA /login
   // =========================================================================
-  if (appMode === 'LANDING' || !user) {
+  if (!authChecked || !user) {
     return (
-      <div className="min-h-screen bg-[#11011c] text-white flex flex-col selection:bg-pink-500 selection:text-white">
-        <Toaster position="top-center" richColors />
-
-        {/* 1. Header Oficial */}
-        <LandingHeader
-          user={user}
-          onOpenPDV={() => setAppMode('PDV')}
+      <div className="min-h-screen bg-[#0A0612] text-white flex flex-col items-center justify-center gap-4">
+        <img
+          src="/logo-oficial-1.png"
+          alt="Açaí da Rose"
+          className="h-12 w-auto object-contain opacity-90"
         />
-
-        {/* 2. Conteúdo da Landing Page Oficial */}
-        <main className="flex-1">
-          <LandingHero />
-          <LandingShowcase />
-          <LandingAboutAcai />
-          <LandingSpecials />
-          <LandingQuality />
-          <LandingFranchise />
-          <LandingLocation />
-        </main>
-
-        {/* 3. Rodapé Oficial */}
-        <LandingFooter />
+        <div className="h-5 w-5 rounded-full border-2 border-purple-500/30 border-t-pink-400 animate-spin" />
       </div>
     )
   }
@@ -240,16 +228,16 @@ export default function HomePage() {
               <span>Menu</span>
             </Button>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setAppMode('LANDING')}
-              className="h-8 px-2.5 sm:px-3 rounded-xl border-purple-200 dark:border-white/15 bg-purple-50/60 dark:bg-white/5 hover:bg-purple-100 dark:hover:bg-white/10 text-purple-900 dark:text-pink-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+            <a
+              href="https://acaidarose.pt"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="h-8 px-2.5 sm:px-3 rounded-xl border border-purple-200 dark:border-white/15 bg-purple-50/60 dark:bg-white/5 hover:bg-purple-100 dark:hover:bg-white/10 text-purple-900 dark:text-pink-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
             >
               <Globe className="h-3.5 w-3.5 text-purple-600 dark:text-pink-400" />
               <span className="hidden xs:inline sm:inline">Ver Site Oficial</span>
               <span className="xs:hidden sm:hidden">Site</span>
-            </Button>
+            </a>
 
             <span className="text-xs text-purple-900/80 dark:text-purple-200/80 hidden sm:inline-block truncate">
               Unidade Ativa: <strong className="text-purple-950 dark:text-white font-black">{effectiveTenant.name}</strong>
@@ -270,9 +258,9 @@ export default function HomePage() {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => {
-                logout()
-                setAppMode('LANDING')
+              onClick={async () => {
+                await logout()
+                router.replace('/login')
               }}
               className="h-8 px-2 sm:px-2.5 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-500/10 text-xs rounded-xl font-bold cursor-pointer"
             >
@@ -299,6 +287,7 @@ export default function HomePage() {
           {view === 'franchise' && (isSuperAdmin || isFranchisorAdmin) && <FranchiseCorporateView />}
           {view === 'franchise_candidates' && (isSuperAdmin || isFranchisorAdmin) && <FranchiseCandidatesView />}
           {view === 'loyalty_cashback' && (isSuperAdmin || isFranchisorAdmin) && <CashbackManagementView />}
+          {view === 'site_management' && (isSuperAdmin || isFranchisorAdmin) && <SiteManagementView />}
           {view === 'store_requests' && isAdmin && <StoreRequestsView tenantId={activeTenantId} />}
           {view === 'franchise_requests' && isAdmin && (
             <FranchiseRequestsView

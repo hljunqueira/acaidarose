@@ -18,8 +18,9 @@ import { EmptyState } from '@/components/EmptyState';
 import { useAuth } from '@/hooks/useAuth';
 import { useStores } from '@/hooks/useStores';
 import { useLanguage } from '@/hooks/useLanguage';
+import { getActiveVacationNotice } from '@/utils/storeVacation';
 import { useRouter, useNavigation } from 'expo-router';
-import { Check, MapPin, Navigation, Phone } from 'lucide-react-native';
+import { CalendarClock, Check, MapPin, Navigation, Phone } from 'lucide-react-native';
 
 export default function LojasModal() {
   const insets = useSafeAreaInsets();
@@ -138,6 +139,7 @@ export default function LojasModal() {
             const isNearest = nearestStore?.id === item.id;
             const distKm = distanceByStoreId[item.id];
             const fullAddress = [item.address, item.city].filter(Boolean).join(', ');
+            const vacation = getActiveVacationNotice(item.openingHours);
 
             return (
               <TouchableOpacity
@@ -159,6 +161,14 @@ export default function LojasModal() {
                     {isNearest && (
                       <View style={styles.nearestBadge}>
                         <Text style={styles.nearestBadgeText}>{t('nearestBadge')}</Text>
+                      </View>
+                    )}
+                    {vacation && (
+                      <View style={styles.vacationBadge}>
+                        <CalendarClock size={11} color="#92400E" />
+                        <Text style={styles.vacationBadgeText}>
+                          Em férias até {vacation.endFormatted}
+                        </Text>
                       </View>
                     )}
                     {distKm !== undefined && (
@@ -284,6 +294,22 @@ const styles = StyleSheet.create({
   },
   nearestBadgeText: {
     color: Colors.success,
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  vacationBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FCD34D',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  vacationBadgeText: {
+    color: '#92400E',
     fontSize: 10,
     fontWeight: '800',
   },

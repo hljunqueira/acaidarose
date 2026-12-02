@@ -183,3 +183,39 @@
           - Pontos apenas na Home e Redesign do Perfil:
             - Removidas exibições redundantes de saldo de pontos em `premios.tsx`, `extrato.tsx` e `modal/qrcode.tsx`.
             - `perfil.tsx` redesenhado com Hero Card centrado (avatar editável com badge de câmara, dados, botão de edição), cartões agrupados por secção, seletor de idioma em bloco dedicado e separação clara entre `Terminar Sessão` e `Eliminar Minha Conta`.
+      17. Separação Institucional (`acaidarose.pt` Modo Claro + API Real) vs. Portal (`app.acaidarose.pt` Login/PDV), Ementa Mobile & Aviso de Férias Dinâmico:
+          - Roteamento & Segurança (`middleware.ts`, `app/page.tsx`, `app/login/page.tsx`, `app/api/tenants/route.ts`):
+            - `app.acaidarose.pt/` mantém-se como Portal Login + PDV/Admin (remove apenas a Landing Page da raiz `/`, redirecionando anónimos para `/login` e preservando 100% dos QR Codes `/menu`, `/receipt`, `/chamada`, `/tv`).
+            - `acaidarose.pt` e `www.acaidarose.pt` reescrevem internamente para `/site`, com redirects 301 das URLs legadas do WordPress (`/franchising.html`, `/products.html`, `/about-us.html`, `/contact.html`, `/index.html`).
+            - `GET /api/tenants` sanitizado para requisições públicas (remove `wifiPassword`, `royaltyPercentage`, `marketingFundPercentage`).
+          - Landing Page Modo Claro (`#FFFFFF`) 100% Dinâmica (`app/site/page.tsx`, `app/site/layout.tsx`, `components/landing/*`):
+            - Convertida para paleta Light Mode (`DESIGN.md`: `#FFFFFF`, `#FAF7FA`, `#6B1D73`, `#C2185B`, `#1A0A1C`, `#E9DFEB`, zero emojis decorativos).
+            - `LandingShowcase.tsx` e `LandingSpecials.tsx` consomem 100% `GET /api/products?loja=...` (vídeos em loop, fallback `videoPoster`, preços reais, abas de menus/categorias ordenadas por `displayOrder` e modal de detalhes com `optionGroups`).
+            - `LandingLocation.tsx`, `LandingHeader.tsx`, `LandingHero.tsx` e `LandingFooter.tsx` consomem 100% `GET /api/tenants` (zero hardcode "Torres Novas").
+          - Aviso Dinâmico de Férias (`lib/utils/storeVacation.ts`, `StoreCompanySettingsView.tsx`, `app/menu/page.tsx`, `CustomerMenuMore.tsx`, `scripts/set_torres_novas_vacation.js`):
+            - Armazenado em `tenants.opening_hours.vacation` (JSONB), avaliado automaticamente no fuso `Europe/Lisbon` (ex.: Torres Novas `01/12/2026` a `01/02/2027`).
+            - Exibido na Announcement Bar e nos cards da Landing Page, no `/menu` QR Code, no App Mobile (`lojas.tsx`, `ementa.tsx`) e editável no Admin em Configurações da Unidade.
+          - Ementa Mobile (`mobile/app/modal/ementa.tsx`, `mobile/app/modal/lojas.tsx`, `mobile/hooks/useMenu.ts`, `mobile/utils/storeVacation.ts`):
+            - Ordenação por `displayOrder`, filtro `availableHours` (`Europe/Lisbon`), formatação `1 Kg`, troca rápida de loja, modal de detalhes com `optionGroups`/preços reais e aviso de férias.
+          - Validação: `npx tsc --noEmit` (web: 0 erros), `Set-Location mobile; npx tsc --noEmit` (mobile: 0 erros), `next build` compilação e geração das 49 páginas com sucesso.
+      18. Módulo "Gerenciamento Site" (Franqueadora Master), Timeline "Nossa Trajetória" & Controle Granular do Cardápio:
+          - Banco de Dados & Repositório (`types/siteConfig.ts`, `lib/repositories/siteConfigRepository.ts`, `scripts/migrate_site_settings.js`):
+            - Criadas 3 tabelas PostgreSQL: `site_settings` (JSONB `config`, `previous_config`, `version`), `site_sections` (CRUD relacional de seções personalizadas com 5 layouts) e `site_timeline_events` (CRUD relacional dos marcos de Nossa Trajetória).
+          - Backend APIs REST com RBAC (`SUPER_ADMIN` | `FRANCHISOR_ADMIN`) e `recordAuditLog`:
+            - `GET/PUT /api/site-config`, `POST /api/site-config/rollback`, `POST /api/site-config/reset`, `GET/POST /api/site-sections`, `PUT/DELETE /api/site-sections/[id]`, `GET/POST /api/site-timeline`, `PUT/DELETE /api/site-timeline/[id]`.
+          - Painel Admin em 2 Colunas (`components/admin/site/SiteManagementView.tsx`, `SiteTimelineEditor.tsx`, `SiteCatalogVisibilityEditor.tsx`, `SiteCustomSectionEditor.tsx`, `MediaUploadField.tsx`, `AppSidebar.tsx`, `app/page.tsx`):
+            - Adicionado no grupo `FRANQUEADORA MASTER` (`site_management` — "Gerenciamento Site").
+            - Mapa visual da página (ON/OFF, reordenação `↑`/`↓`, `+ Nova Seção` com 5 layouts), presets de cores da logo, upload direto de fotos/vídeos (`POST /api/upload`), rollback em 1 clique, **Live Preview da Timeline em 4 formatos** e checklist granular para escolher quais Menus, Produtos e Opcionais exibir no site público.
+          - Site Público (`app/site/page.tsx`, `app/site/trajetoria/page.tsx`, `middleware.ts`, `components/landing/*`, `TimelineRenderer.tsx`, `LandingCustomSection.tsx`):
+            - Botão **"Ver Nossa Trajetória"** na base de Sobre Nós abrindo `/trajetoria` (`/site/trajetoria`) com 4 formatos de Timeline (`VERTICAL_ALTERNATING`, `VERTICAL_LEFT_EDITORIAL`, `HORIZONTAL_CAROUSEL`, `STORY_CHAPTERS`).
+            - Todos os componentes da Landing Page conectados ao `SiteConfig` dinâmico.
+          - Invalidação de Cache em 4 Camadas & Sincronização Instantânea (`lib/utils/siteSync.ts`, `app/api/site-*`, `app/site/page.tsx`, `app/site/trajetoria/page.tsx`, `SiteManagementView.tsx`, `SiteTimelineEditor.tsx`):
+            - `revalidatePath('/site')`, `revalidatePath('/site/trajetoria')`, `revalidatePath('/')` em todas as mutações.
+            - Headers anti-cache (`Cache-Control: no-store`, `CDN-Cache-Control: no-store`, `Cloudflare-CDN-Cache-Control: no-store`).
+            - Cache-busting (`?_t=Date.now()`) + `cache: 'no-store'` nas páginas públicas.
+            - Atualização instantânea em abas abertas sem F5 via `BroadcastChannel`, `localStorage` e `visibilitychange`.
+          - Tipografia & Cores de Texto no CMS (`types/siteConfig.ts`, `app/site/layout.tsx`, `app/site/page.tsx`, `app/site/trajetoria/page.tsx`, `LandingHero.tsx`, `SiteManagementView.tsx`):
+            - Fonte global dos títulos (`header.headingFont`) + fonte do Hero (`hero.fontFamily`) + fonte/cor individual por Ato (`Gradiente`, presets da marca e color picker) e Banner Simples, com mini-prévia em tempo real e carregamento via Google Fonts (`Outfit`, `Montserrat`, `Poppins`, `Playfair Display`, `Bebas Neue`, `Inter`).
+          - Filtro por Menu no Controle Granular do Cardápio (`SiteCatalogVisibilityEditor.tsx`): clicar no menu filtra abaixo apenas os produtos e grupos de opcionais vinculados a ele.
+          - Seletor de Produtos em Especialidades da Casa (`SiteSpecialsProductPicker.tsx`, `LandingSpecials.tsx`, `types/siteConfig.ts`): escolha manual com miniatura, filtro por menu, busca e ordenação (`↑`/`↓`) dos produtos exibidos em `Especialidades da Casa`.
+          - Validação: `npx tsc --noEmit` (0 erros).

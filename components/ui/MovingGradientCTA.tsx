@@ -27,9 +27,9 @@ export function MovingGradientCTA({
       <span className="absolute inset-[-1000%] animate-[spin_4s_linear_infinite] bg-[conic-gradient(from_90deg_at_50%_50%,#ec4899_0%,#a855f7_45%,#f43f5e_70%,#ec4899_100%)] opacity-90 group-hover:opacity-100 group-hover:animate-[spin_2s_linear_infinite]" />
 
       {/* Inner Button Surface */}
-      <span className="relative z-10 inline-flex items-center gap-3 px-8 py-4 rounded-[14px] bg-gradient-to-r from-[#200336] via-[#2d054d] to-[#1a022d] group-hover:from-[#2e054f] group-hover:to-[#24033b] text-white font-black text-sm sm:text-base tracking-wide transition-colors">
+      <span className="relative z-10 inline-flex items-center gap-3 px-8 py-4 rounded-[14px] bg-gradient-to-r from-[#6B1D73] via-[#7A2083] to-[#4A0E4E] group-hover:from-[#7E2488] group-hover:to-[#5C1261] text-white font-black text-sm sm:text-base tracking-wide transition-colors">
         <span>{label}</span>
-        <ArrowRight className="h-4 w-4 text-pink-400 group-hover:translate-x-1 transition-transform" />
+        <ArrowRight className="h-4 w-4 text-pink-200 group-hover:translate-x-1 transition-transform" />
       </span>
     </motion.button>
   )

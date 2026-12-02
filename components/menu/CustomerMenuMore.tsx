@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { Clock, Star, ExternalLink, Heart, CheckCircle2, Sun, Moon } from 'lucide-react'
 import { useCustomerTheme } from '@/lib/hooks/useIsolatedTheme'
+import { getActiveVacationNotice } from '@/lib/utils/storeVacation'
 
 import CustomerRatingModal from '@/components/menu/CustomerRatingModal'
 
@@ -19,12 +20,13 @@ export default function CustomerMenuMore({ tenant }: CustomerMenuMoreProps) {
   const { theme, setTheme } = useCustomerTheme()
   const [ratingOpen, setRatingOpen] = useState(false)
 
-  // Horários de funcionamento
+  // Horários de funcionamento & férias
+  const vacationNotice = getActiveVacationNotice(tenant?.openingHours)
   const now = new Date()
   const currentHour = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`
   const dayKey = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sab'][now.getDay()]
   const todayHours = tenant?.openingHours?.[dayKey] || { open: '12:00', close: '22:00' }
-  const isOpen = currentHour >= todayHours.open && currentHour <= todayHours.close
+  const isOpen = !vacationNotice && !todayHours.closed && currentHour >= todayHours.open && currentHour <= todayHours.close
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-8 py-6 space-y-6 pb-4 select-none">
@@ -53,7 +55,12 @@ export default function CustomerMenuMore({ tenant }: CustomerMenuMoreProps) {
             <span className="px-3.5 py-1 rounded-full bg-pink-600 text-white font-bold text-xs tracking-wide">
               Conheça a Nossa Marca
             </span>
-            {isOpen ? (
+            {vacationNotice ? (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-300 font-bold text-xs border border-amber-300 dark:border-amber-500/30">
+                <span className="h-2 w-2 rounded-full bg-amber-500" />
+                <span>Em férias · {vacationNotice.startFormatted} a {vacationNotice.endFormatted}</span>
+              </span>
+            ) : isOpen ? (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-500/30">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span>Aberta agora · Fecha às {todayHours.close}</span>
