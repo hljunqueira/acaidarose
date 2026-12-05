@@ -524,16 +524,18 @@ export default function RegisterScreen() {
               {isNifError && <Text style={styles.hintErrorText}>{t('nifInvalid')}</Text>}
             </View>
 
-            {/* Boas-Vindas */}
-            <View style={styles.welcomePerkCard}>
-              <View style={styles.perkIconWrapper}>
-                <ShieldCheck size={20} color={Colors.primary} />
+            {/* Boas-Vindas (exibido apenas quando o bónus de convite/boas-vindas está ativo no Gerenciamento de Cashback) */}
+            {referralEnabled ? (
+              <View style={styles.welcomePerkCard}>
+                <View style={styles.perkIconWrapper}>
+                  <ShieldCheck size={20} color={Colors.primary} />
+                </View>
+                <View style={styles.perkTextCol}>
+                  <Text style={styles.perkTitle}>{t('welcomePerkTitle')}</Text>
+                  <Text style={styles.perkSubtitle}>{t('welcomePerkSub')}</Text>
+                </View>
               </View>
-              <View style={styles.perkTextCol}>
-                <Text style={styles.perkTitle}>{t('welcomePerkTitle')}</Text>
-                <Text style={styles.perkSubtitle}>{t('welcomePerkSub')}</Text>
-              </View>
-            </View>
+            ) : null}
 
             {/* Consentimento RGPD (Opt-in Explícito) */}
             <TouchableOpacity
