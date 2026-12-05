@@ -1,6 +1,19 @@
 # Documentação Técnica e Funcional das Últimas Modificações
 
-Este documento consolida e detalha todas as atualizações de arquitetura, banco de dados, fluxo de checkout, painel de Smart TV (KDS) e regras de negócio implementadas no sistema **Açaí da Rose**.
+Este documento consolida e detalha todas as atualizações de arquitetura, banco de dados, fluxo de checkout, painel de Smart TV (KDS), CMS do Site Oficial e regras de negócio implementadas no sistema **Açaí da Rose**.
+
+---
+
+## 0. Gerenciamento Site (CMS), Timeline "Nossa Trajetória", Landing Light Mode & Aviso de Férias (Commit `3203a506`)
+
+Documentação completa dedicada em [`GERENCIAMENTO_SITE_TIMELINE_E_FERIAS.md`](./GERENCIAMENTO_SITE_TIMELINE_E_FERIAS.md).
+
+- **Separação de Domínios (`middleware.ts`, `app/page.tsx`, `app/site/*`)**: `acaidarose.pt` serve o Site Oficial (`/site` e `/trajetoria`) com redirects 301 das rotas antigas do WordPress; `app.acaidarose.pt` permanece dedicado ao Login, Admin/PDV e 100% dos QR Codes (`/menu`, `/receipt`, `/chamada`, `/tv`).
+- **CMS "Gerenciamento Site" (Franqueadora Master)**:
+  - 3 tabelas PostgreSQL (`site_settings` com rollback `previous_config`/`version`, `site_sections` com 5 layouts, `site_timeline_events`) + 7 rotas REST com RBAC (`SUPER_ADMIN` | `FRANCHISOR_ADMIN`) e `recordAuditLog`.
+  - Invalidação de cache em 4 camadas (`revalidatePath`, headers `no-store` anti-CDN/Cloudflare, cache-busting `?_t=` e sincronização instantânea entre abas via `BroadcastChannel`/`localStorage`).
+  - Controle granular de Menus, Produtos e Opcionais no site (com filtro ao clicar no menu), seletor manual de produtos em **Especialidades da Casa** com miniatura/ordenação, controle de **Fonte e Cor** no Hero (por Ato e Banner Simples) e **Tipografia Global**, além de **Timeline "Nossa Trajetória"** em 4 formatos com Live Preview.
+- **Aviso Dinâmico de Férias por Loja**: armazenado em `tenants.opening_hours.vacation` (JSONB), avaliado em `Europe/Lisbon` e exibido na Landing, `/menu`, Admin (`StoreCompanySettingsView`) e App Mobile (`ementa.tsx`, `lojas.tsx`).
 
 ---
 
