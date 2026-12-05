@@ -88,9 +88,7 @@ export async function PATCH(request: NextRequest) {
     if (avatar_url !== undefined && avatar_url !== null && avatar_url !== '') {
       const cleanAvatar = String(avatar_url).trim();
       const validAvatar =
-        cleanAvatar.startsWith('/uploads/') ||
-        cleanAvatar.startsWith('https://') ||
-        cleanAvatar.startsWith('http://');
+        cleanAvatar.startsWith('/uploads/avatars/') && !cleanAvatar.includes('..');
       if (!validAvatar) {
         return NextResponse.json({ error: 'URL de foto de perfil inválida.' }, { status: 400 });
       }
@@ -126,6 +124,7 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    let rotatedTokens: { accessToken: string; refreshToken: string } | null = null;
     if (new_password !== undefined && String(new_password).trim() !== '') {
       const cleanNewPass = String(new_password).trim();
       if (cleanNewPass.length < 4) {
@@ -141,6 +140,18 @@ export async function PATCH(request: NextRequest) {
         );
       }
       await loyaltyRepository.updateCustomerPassword(customerId, loyaltyAuth.hashPassword(cleanNewPass));
+      const newAccessToken = loyaltyAuth.generateAccessToken(
+        existing.id,
+        existing.username,
+        existing.phone,
+        existing.tenant_id
+      );
+      const newRefreshToken = loyaltyAuth.generateRefreshToken(existing.id);
+      await loyaltyRepository.updateRefreshTokenHash(
+        existing.id,
+        loyaltyAuth.hashRefreshToken(newRefreshToken)
+      );
+      rotatedTokens = { accessToken: newAccessToken, refreshToken: newRefreshToken };
     }
 
     const updated = await loyaltyRepository.updateCustomerProfile(customerId, {
@@ -154,7 +165,10 @@ export async function PATCH(request: NextRequest) {
 
     const referralsCount = await loyaltyRepository.countCustomerReferrals(customerId);
     return NextResponse.json(
-      { customer: formatCustomerPublic(updated || existing, referralsCount) },
+      {
+        customer: formatCustomerPublic(updated || existing, referralsCount),
+        ...(rotatedTokens || {}),
+      },
       { status: 200 }
     );
   } catch (error: any) {

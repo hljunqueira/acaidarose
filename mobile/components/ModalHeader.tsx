@@ -153,6 +153,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 18,
     paddingTop: Platform.OS === 'ios' ? 16 : 14,
     paddingBottom: 14,

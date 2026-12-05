@@ -29,22 +29,52 @@ export async function POST(request: NextRequest) {
     const cleanName = String(name).trim();
     const cleanPass = String(password).trim();
 
+    if (cleanName.length < 2) {
+      return NextResponse.json(
+        { error: 'Indica um nome válido.' },
+        { status: 400 }
+      );
+    }
+
+    if (cleanPass.length < 4) {
+      return NextResponse.json(
+        { error: 'A palavra-passe deve ter pelo menos 4 caracteres.' },
+        { status: 400 }
+      );
+    }
+
     // Valida se o telemóvel já está registrado
     const existing = await loyaltyRepository.findCustomerByLogin(cleanPhone);
     if (existing) {
       return NextResponse.json(
-        { error: 'Este número de telemóvel já se encontra registrado. Faça login.' },
+        { error: 'Este número de telemóvel já se encontra registado. Inicia sessão.' },
         { status: 409 }
       );
     }
 
     if (username) {
-      const cleanUser = String(username).trim();
-      const existingUser = await loyaltyRepository.findCustomerByLogin(cleanUser);
-      if (existingUser) {
+      const cleanUser = String(username).replace(/^@+/, '').trim().toLowerCase();
+      if (!/^[a-z0-9._]{3,30}$/.test(cleanUser)) {
+        return NextResponse.json(
+          { error: 'O @username deve ter entre 3 e 30 caracteres (letras, números, ponto ou _).' },
+          { status: 400 }
+        );
+      }
+      const available = await loyaltyRepository.isUsernameAvailable(cleanUser);
+      if (!available) {
         return NextResponse.json(
           { error: 'Este nome de utilizador (@username) já se encontra em uso.' },
           { status: 409 }
+        );
+      }
+    }
+
+    if (nif !== undefined && nif !== null && String(nif).trim() !== '') {
+      const cleanNif = String(nif).replace(/\s+/g, '').trim();
+      if (!/^\d{9}$/.test(cleanNif)) {
+        return NextResponse.json(
+          { error: 'NIF inválido. Deve conter 9 dígitos.' },
+          { status: 400 }
         );
       }
     }

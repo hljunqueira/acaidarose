@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { Platform } from 'react-native';
 import { authStorage } from '@/services/authStorage';
-import { api, registerSessionExpiredHandler } from '@/services/api';
+import { api, clearAppQueryCache, registerSessionExpiredHandler } from '@/services/api';
 import * as LocalAuthentication from 'expo-local-authentication';
 
 export interface CustomerState {
@@ -69,15 +69,15 @@ interface AuthStore {
   updatePointsBalance: (newBalance: number) => void;
 }
 
-async function registerDevicePushToken(): Promise<void> {
-  if (Platform.OS === 'web') return;
+export async function registerDevicePushToken(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
   try {
     const Constants = (await import('expo-constants')).default;
     if (
       Constants?.appOwnership === 'expo' ||
       (Constants as any)?.executionEnvironment === 'storeClient'
     ) {
-      return;
+      return false;
     }
 
     const Notifications = await import('expo-notifications');
@@ -87,7 +87,7 @@ async function registerDevicePushToken(): Promise<void> {
       const { status } = await Notifications.requestPermissionsAsync();
       finalStatus = status;
     }
-    if (finalStatus !== 'granted') return;
+    if (finalStatus !== 'granted') return false;
 
     const projectId =
       Constants.expoConfig?.extra?.eas?.projectId ||
@@ -98,15 +98,17 @@ async function registerDevicePushToken(): Promise<void> {
       : await Notifications.getExpoPushTokenAsync();
 
     const pushToken = tokenResponse?.data;
-    if (!pushToken) return;
+    if (!pushToken) return false;
 
     const pushPlatform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : null;
     await api.post('/api/loyalty/push-token', {
       push_token: pushToken,
       push_platform: pushPlatform,
     });
+    return true;
   } catch {
     // Falha silenciosa em simuladores / Expo Go sem suporte a push remoto
+    return false;
   }
 }
 
@@ -119,6 +121,7 @@ export const useAuth = create<AuthStore>((set, get) => ({
   hasStoredSessionForBiometric: false,
 
   forceLogout() {
+    clearAppQueryCache();
     set({
       customer: null,
       isAuthenticated: false,
@@ -180,6 +183,9 @@ export const useAuth = create<AuthStore>((set, get) => ({
   async updateProfile(data: UpdateProfileInput) {
     const res = await api.patch('/api/loyalty/profile', data);
     const updated = res.data.customer as CustomerState;
+    if (res.data?.accessToken && res.data?.refreshToken) {
+      await authStorage.saveTokens(res.data.accessToken, res.data.refreshToken);
+    }
     await authStorage.saveCustomerData(updated);
     set({ customer: updated });
     return updated;
@@ -207,9 +213,12 @@ export const useAuth = create<AuthStore>((set, get) => ({
   async deleteAccount() {
     await api.delete('/api/loyalty/profile');
     await authStorage.clearSession();
+    await authStorage.saveBiometricEnabled(false);
+    clearAppQueryCache();
     set({
       customer: null,
       isAuthenticated: false,
+      biometricEnabled: false,
       hasStoredSessionForBiometric: false,
     });
   },
@@ -224,13 +233,13 @@ export const useAuth = create<AuthStore>((set, get) => ({
     await authStorage.saveTokens(accessToken, refreshToken);
     await authStorage.saveCustomerData(customer);
 
-    const savedBio = await authStorage.getBiometricEnabled();
+    const bioPref = await authStorage.getBiometricPreference();
     const hasHardware = await LocalAuthentication.hasHardwareAsync().catch(() => false);
     const isEnrolled = await LocalAuthentication.isEnrolledAsync().catch(() => false);
 
-    // Ativa biometria por defeito se o dispositivo suportar e nunca tiver sido desativada
-    let bioEnabled = savedBio;
-    if (!savedBio && hasHardware && isEnrolled) {
+    // Ativa biometria por defeito apenas se o dispositivo suportar e nunca tiver sido configurada
+    let bioEnabled = bioPref === 'enabled';
+    if (bioPref === 'unset' && hasHardware && isEnrolled) {
       await authStorage.saveBiometricEnabled(true);
       bioEnabled = true;
     }
@@ -304,6 +313,13 @@ export const useAuth = create<AuthStore>((set, get) => ({
 
   async logout() {
     const bioEnabled = get().biometricEnabled;
+    // Limpa push_token (e revoga refresh token se biometria não estiver ativa) no servidor
+    await api
+      .post('/api/loyalty/auth/logout', { revokeRefresh: !bioEnabled })
+      .catch(() => {});
+
+    clearAppQueryCache();
+
     if (bioEnabled) {
       // Mantém refreshToken apenas se biometria estiver ativa, mas invalida accessToken e estado ativo
       const refresh = await authStorage.getRefreshToken();
@@ -336,7 +352,8 @@ export const useAuth = create<AuthStore>((set, get) => ({
       if (!hasHardware || !isEnrolled) return false;
 
       const result = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Entra com Face ID ou Touch ID',
+        promptMessage:
+          Platform.OS === 'ios' ? 'Entra com Face ID ou Touch ID' : 'Entra com Biometria',
         fallbackLabel: 'Usar Palavra-passe',
         cancelLabel: 'Cancelar',
       });
@@ -382,6 +399,17 @@ export const useAuth = create<AuthStore>((set, get) => ({
   async setActiveStoreId(tenantId: string) {
     await authStorage.saveActiveStoreId(tenantId);
     set({ activeStoreId: tenantId });
+    if (get().isAuthenticated && tenantId) {
+      api
+        .patch('/api/loyalty/profile', { tenant_id: tenantId })
+        .then((res) => {
+          if (res.data?.customer) {
+            authStorage.saveCustomerData(res.data.customer);
+            set({ customer: res.data.customer });
+          }
+        })
+        .catch(() => {});
+    }
   },
 
   updatePointsBalance(newBalance: number) {

@@ -11,7 +11,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, Redirect, useFocusEffect } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -53,6 +53,7 @@ const VIDEO_SOURCES = [
 
 export default function SplashScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { t } = useLanguage();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const { isAuthenticated, isLoading } = useAuth();
@@ -132,14 +133,22 @@ export default function SplashScreen() {
     p.play();
   });
 
+  const lastVideoSourceRef = useRef<any>(VIDEO_SOURCES[0]);
   useEffect(() => {
     const safeIdx = Math.min(activeSceneIndex, Math.max(0, activeScenes.length - 1));
     const targetSource = activeScenes[safeIdx]?.videoSource;
-    if (!targetSource) return;
-    try {
-      player.replace(targetSource);
-      player.play();
-    } catch { }
+    if (!targetSource || targetSource === lastVideoSourceRef.current) return;
+    lastVideoSourceRef.current = targetSource;
+    (async () => {
+      try {
+        if (typeof (player as any).replaceAsync === 'function') {
+          await (player as any).replaceAsync(targetSource);
+        } else {
+          player.replace(targetSource);
+        }
+        player.play();
+      } catch { }
+    })();
   }, [activeScenes, activeSceneIndex, player]);
 
   useFocusEffect(
@@ -288,7 +297,7 @@ export default function SplashScreen() {
               </View>
 
               {isLast ? (
-                <View style={styles.actionContainer}>
+                <View style={[styles.actionContainer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
                   <TouchableOpacity
                     style={styles.primaryButton}
                     onPress={() => router.push('/(auth)/login')}
@@ -308,7 +317,7 @@ export default function SplashScreen() {
                 </View>
               ) : (
                 <TouchableOpacity
-                  style={styles.scrollPrompt}
+                  style={[styles.scrollPrompt, { bottom: Math.max(insets.bottom + 20, 30) }]}
                   onPress={() => scrollToScene(idx + 1)}
                   activeOpacity={0.8}
                 >

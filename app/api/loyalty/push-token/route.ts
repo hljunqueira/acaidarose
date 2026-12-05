@@ -14,6 +14,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Sessão expirada ou não autorizada.' }, { status: 401 });
     }
 
+    const customer = await loyaltyRepository.findCustomerById(payload.customerId);
+    if (!customer || customer.status !== 'ACTIVE') {
+      return NextResponse.json({ error: 'Conta inativa ou não encontrada.' }, { status: 401 });
+    }
+
     const body = await request.json();
     const { push_token, push_platform } = body || {};
 

@@ -109,83 +109,83 @@ export const TERMS_CONTENT: Record<Language, LegalDoc> = {
 
 export const PRIVACY_CONTENT: Record<Language, LegalDoc> = {
   PT: {
-    lastUpdate: 'Conformidade RGPD (UE) 2016/679 • Março de 2026',
+    lastUpdate: 'Conformidade RGPD (UE) 2016/679 • Rose & Vavá Portugal Lda',
     intro:
-      'A Açaí da Rose valoriza a tua privacidade e protege os teus dados pessoais em conformidade com o Regulamento Geral sobre a Proteção de Dados (RGPD) em vigor em Portugal e na União Europeia.',
+      'A Rose & Vavá Portugal Lda (Açaí da Rose, com sede na Figueira da Foz, Portugal) valoriza a tua privacidade e protege os teus dados pessoais em conformidade com o Regulamento Geral sobre a Proteção de Dados (RGPD) em vigor em Portugal e na União Europeia.',
     sections: [
       {
         title: '1. Dados Recolhidos',
-        body: 'Recolhemos apenas os dados estritamente necessários para a gestão da tua conta de fidelidade: nome completo, @utilizador, número de telemóvel, email (opcional), NIF (opcional para faturação), data de nascimento (opcional para oferta de aniversário) e histórico de pontos e vouchers.',
+        body: 'Recolhemos apenas os dados estritamente necessários para a gestão da tua conta de fidelidade: nome completo, @utilizador, número de telemóvel, email (opcional), NIF (opcional para faturação), data de nascimento (opcional), fotografia de perfil (opcional, via câmara ou galeria), localização aproximada (opcional, apenas quando solicitas a deteção da loja mais próxima), token de notificações do dispositivo (quando autorizas push) e histórico de pontos e vouchers.',
       },
       {
         title: '2. Finalidade do Tratamento',
-        body: 'Os teus dados são utilizados exclusivamente para: (a) gerir a tua conta e saldo de pontos; (b) validar vouchers de resgate nas nossas lojas; (c) identificar a loja mais próxima quando autorizas a localização; e (d) enviar notificações de pontos ou ofertas se consentires expressamente.',
+        body: 'Os teus dados são utilizados exclusivamente para: (a) gerir a tua conta, perfil e saldo de pontos; (b) validar vouchers de resgate nas nossas lojas; (c) identificar a loja mais próxima quando autorizas a localização; e (d) enviar notificações de pontos ou ofertas se consentires expressamente.',
       },
       {
         title: '3. Segurança e Armazenamento',
-        body: 'As palavras-passe são armazenadas com encriptação bcrypt irreversível. Os tokens de sessão ficam guardados no cofre seguro do teu dispositivo (Keychain no iOS / Keystore no Android). Nunca vendemos nem partilhamos os teus dados com terceiros para fins comerciais.',
+        body: 'As palavras-passe são armazenadas com encriptação bcrypt irreversível. Os tokens de sessão ficam guardados no cofre seguro do teu dispositivo (Keychain no iOS / Keystore no Android). Nunca vendemos nem partilhamos os teus dados com terceiros para fins publicitários.',
       },
       {
-        title: '4. Os Teus Direitos (RGPD)',
-        body: 'Podes a qualquer momento aceder, retificar os teus dados em Perfil → Editar Dados, revogar consentimentos de notificações ou solicitar a portabilidade dos teus dados.',
+        title: '4. Os Teus Direitos e Contacto (RGPD)',
+        body: 'Podes a qualquer momento aceder, retificar os teus dados em Perfil → Editar Dados, revogar permissões nas definições do dispositivo ou contactar o responsável pelo tratamento através do email contato@acaidarose.pt.',
       },
       {
-        title: '5. Direito ao Esquecimento (Eliminação)',
-        body: 'Podes eliminar integralmente a tua conta a qualquer momento diretamente na app (Perfil → Eliminar Minha Conta) com remoção e anonimização imediata dos teus registos identificáveis.',
+        title: '5. Eliminação de Conta (Direito ao Esquecimento)',
+        body: 'Podes eliminar integralmente a tua conta a qualquer momento diretamente na app (Perfil → Eliminar Minha Conta) ou através da página web https://app.acaidarose.pt/eliminar-conta, com remoção e anonimização definitiva dos teus dados pessoais.',
       },
     ],
   },
   EN: {
-    lastUpdate: 'GDPR (EU) 2016/679 Compliance • March 2026',
+    lastUpdate: 'GDPR (EU) 2016/679 Compliance • Rose & Vavá Portugal Lda',
     intro:
-      'Açaí da Rose values your privacy and protects your personal data in full compliance with the General Data Protection Regulation (GDPR) in Portugal and the European Union.',
+      'Rose & Vavá Portugal Lda (Açaí da Rose, headquartered in Figueira da Foz, Portugal) values your privacy and protects your personal data in full compliance with the General Data Protection Regulation (GDPR) in Portugal and the European Union.',
     sections: [
       {
         title: '1. Data Collected',
-        body: 'We collect only the data strictly necessary to manage your loyalty account: full name, @username, phone number, email (optional), Tax ID (optional for invoicing), birth date (optional for birthday offers), and points/voucher history.',
+        body: 'We collect only the data strictly necessary to manage your loyalty account: full name, @username, phone number, email (optional), Tax ID (optional for invoicing), birth date (optional), profile photo (optional, via camera or photo library), approximate location (optional, only when you request nearest-store detection), device push notification token (when you allow notifications), and points/voucher history.',
       },
       {
         title: '2. Purpose of Processing',
-        body: 'Your data is used strictly to: (a) manage your account and points balance; (b) validate reward vouchers at our stores; (c) detect the nearest store when you allow location access; and (d) send points or offer notifications only with your explicit consent.',
+        body: 'Your data is used strictly to: (a) manage your account, profile, and points balance; (b) validate reward vouchers at our stores; (c) detect the nearest store when you allow location access; and (d) send points or offer notifications only with your explicit consent.',
       },
       {
         title: '3. Security & Storage',
-        body: 'Passwords are stored using irreversible bcrypt hashing. Session tokens are kept in your device secure enclave (iOS Keychain / Android Keystore). We never sell or share your personal data with third parties for marketing.',
+        body: 'Passwords are stored using irreversible bcrypt hashing. Session tokens are kept in your device secure enclave (iOS Keychain / Android Keystore). We never sell or share your personal data with third parties for advertising.',
       },
       {
-        title: '4. Your Rights (GDPR)',
-        body: 'At any time you may access or update your data in Profile → Edit Details, revoke notification permissions, or request data portability.',
+        title: '4. Your Rights & Contact (GDPR)',
+        body: 'At any time you may access or update your data in Profile → Edit Details, revoke device permissions in system settings, or contact the data controller at contato@acaidarose.pt.',
       },
       {
-        title: '5. Right to Erasure (Account Deletion)',
-        body: 'You can permanently delete your account directly inside the app at any time (Profile → Delete My Account) with immediate removal and anonymization of your identifiable records.',
+        title: '5. Account Deletion (Right to Erasure)',
+        body: 'You can permanently delete your account directly inside the app at any time (Profile → Delete My Account) or via our web page https://app.acaidarose.pt/eliminar-conta, with immediate removal and anonymization of your identifiable records.',
       },
     ],
   },
   ES: {
-    lastUpdate: 'Cumplimiento RGPD (UE) 2016/679 • Marzo de 2026',
+    lastUpdate: 'Cumplimiento RGPD (UE) 2016/679 • Rose & Vavá Portugal Lda',
     intro:
-      'Açaí da Rose valora tu privacidad y protege tus datos personales conforme al Reglamento General de Protección de Datos (RGPD) vigente en Portugal y la Unión Europea.',
+      'Rose & Vavá Portugal Lda (Açaí da Rose, con sede en Figueira da Foz, Portugal) valora tu privacidad y protege tus datos personales conforme al Reglamento General de Protección de Datos (RGPD) vigente en Portugal y la Unión Europea.',
     sections: [
       {
         title: '1. Datos Recogidos',
-        body: 'Recogemos únicamente los datos estrictamente necesarios para gestionar tu cuenta de fidelidad: nombre completo, @usuario, número de móvil, email (opcional), NIF (opcional para facturación), fecha de nacimiento (opcional para regalo de cumpleaños) e historial de puntos y cupones.',
+        body: 'Recogemos únicamente los datos estrictamente necesarios para gestionar tu cuenta de fidelidad: nombre completo, @usuario, número de móvil, email (opcional), NIF (opcional para facturación), fecha de nacimiento (opcional), foto de perfil (opcional, mediante cámara o galería), ubicación aproximada (opcional, solo cuando solicitas detectar la tienda más cercana), token de notificaciones del dispositivo (si autorizas avisos) e historial de puntos y cupones.',
       },
       {
         title: '2. Finalidad del Tratamiento',
-        body: 'Tus datos se utilizan exclusivamente para: (a) gestionar tu cuenta y saldo de puntos; (b) validar cupones de canje en nuestras tiendas; (c) identificar la tienda más cercana si autorizas la ubicación; y (d) enviar notificaciones de puntos u ofertas solo con tu consentimiento expreso.',
+        body: 'Tus datos se utilizan exclusivamente para: (a) gestionar tu cuenta, perfil y saldo de puntos; (b) validar cupones de canje en nuestras tiendas; (c) identificar la tienda más cercana si autorizas la ubicación; y (d) enviar notificaciones de puntos u ofertas solo con tu consentimiento expreso.',
       },
       {
         title: '3. Seguridad y Almacenamiento',
-        body: 'Las contraseñas se almacenan con cifrado bcrypt irreversible. Los tokens de sesión se guardan en el almacenamiento seguro de tu dispositivo (Keychain en iOS / Keystore en Android). Nunca vendemos ni compartimos tus datos con terceros con fines comerciales.',
+        body: 'Las contraseñas se almacenan con cifrado bcrypt irreversible. Los tokens de sesión se guardan en el almacenamiento seguro de tu dispositivo (Keychain en iOS / Keystore en Android). Nunca vendemos ni compartimos tus datos con terceros con fines publicitarios.',
       },
       {
-        title: '4. Tus Derechos (RGPD)',
-        body: 'Puedes acceder y rectificar tus datos en cualquier momento desde Perfil → Editar Datos, revocar permisos de notificaciones o solicitar la portabilidad de tus datos.',
+        title: '4. Tus Derechos y Contacto (RGPD)',
+        body: 'Puedes acceder y rectificar tus datos en cualquier momento desde Perfil → Editar Datos, revocar permisos en los ajustes del dispositivo o contactar al responsable en contato@acaidarose.pt.',
       },
       {
-        title: '5. Derecho al Olvido (Eliminación)',
-        body: 'Puedes eliminar íntegramente tu cuenta en cualquier momento directamente en la app (Perfil → Eliminar Mi Cuenta) con eliminación y anonimización inmediata de tus registros identificables.',
+        title: '5. Eliminación de Cuenta (Derecho al Olvido)',
+        body: 'Puedes eliminar íntegramente tu cuenta en cualquier momento directamente en la app (Perfil → Eliminar Mi Cuenta) o mediante la página web https://app.acaidarose.pt/eliminar-conta, con eliminación y anonimización definitiva de tus datos personales.',
       },
     ],
   },

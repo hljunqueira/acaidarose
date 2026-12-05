@@ -5,6 +5,8 @@ export interface PickedAvatar {
   mimeType: string;
 }
 
+const MAX_BASE64_LENGTH = 3_900_000; // ~2.9MB em binário (abaixo do limite de 3MB do backend)
+
 export async function pickAvatarFromLibrary(): Promise<PickedAvatar | null> {
   try {
     const ImagePicker = await import('expo-image-picker');
@@ -24,7 +26,7 @@ export async function pickAvatarFromLibrary(): Promise<PickedAvatar | null> {
       mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.7,
+      quality: 0.45,
       base64: true,
     });
 
@@ -33,6 +35,14 @@ export async function pickAvatarFromLibrary(): Promise<PickedAvatar | null> {
     }
 
     const asset = result.assets[0];
+    if (asset.base64!.length > MAX_BASE64_LENGTH) {
+      Alert.alert(
+        'Imagem Muito Grande',
+        'Escolhe uma imagem mais leve (máximo 3 MB).'
+      );
+      return null;
+    }
+
     return {
       base64: asset.base64!,
       mimeType: asset.mimeType || 'image/jpeg',
@@ -40,7 +50,7 @@ export async function pickAvatarFromLibrary(): Promise<PickedAvatar | null> {
   } catch {
     Alert.alert(
       'Indisponível',
-      'O seletor de imagens requer atualização da build nativa ou reinício do Metro.'
+      'Não foi possível abrir a galeria neste dispositivo. Tenta novamente.'
     );
     return null;
   }
@@ -65,7 +75,7 @@ export async function takeAvatarPhoto(): Promise<PickedAvatar | null> {
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.7,
+      quality: 0.45,
       base64: true,
     });
 
@@ -74,6 +84,14 @@ export async function takeAvatarPhoto(): Promise<PickedAvatar | null> {
     }
 
     const asset = result.assets[0];
+    if (asset.base64!.length > MAX_BASE64_LENGTH) {
+      Alert.alert(
+        'Imagem Muito Grande',
+        'A fotografia excede o tamanho máximo de 3 MB. Tenta novamente.'
+      );
+      return null;
+    }
+
     return {
       base64: asset.base64!,
       mimeType: asset.mimeType || 'image/jpeg',
@@ -81,7 +99,7 @@ export async function takeAvatarPhoto(): Promise<PickedAvatar | null> {
   } catch {
     Alert.alert(
       'Indisponível',
-      'A câmara requer atualização da build nativa ou reinício do Metro.'
+      'Não foi possível abrir a câmara neste dispositivo. Tenta novamente.'
     );
     return null;
   }

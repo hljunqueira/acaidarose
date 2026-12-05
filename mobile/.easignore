@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+.env
+*.apk
+*.aab
+*.ipa
+esbocos/
+telas/
+store-assets/
+PDR.md
+*.log

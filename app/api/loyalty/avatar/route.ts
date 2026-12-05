@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { mkdir, writeFile } from 'fs/promises';
+import { mkdir, unlink, writeFile } from 'fs/promises';
 import path from 'path';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
@@ -14,6 +14,28 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
 };
+
+function detectImageExtByMagicBytes(buf: Buffer): 'jpg' | 'png' | 'webp' | null {
+  if (buf.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'png';
+  // WebP: RIFF....WEBP
+  if (
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
+  ) {
+    return 'webp';
+  }
+  return null;
+}
 
 function extractCustomerId(request: NextRequest): string | null {
   const authHeader = request.headers.get('authorization') || '';
@@ -89,12 +111,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const verifiedExt = detectImageExtByMagicBytes(buffer);
+    if (!verifiedExt) {
+      return NextResponse.json(
+        { error: 'Ficheiro de imagem corrompido ou formato não suportado. Usa JPG, PNG ou WebP.' },
+        { status: 400 }
+      );
+    }
+    ext = verifiedExt;
+
     const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'avatars');
     await mkdir(uploadDir, { recursive: true });
 
     const filename = `${customerId}_${Date.now()}.${ext}`;
     const filePath = path.join(uploadDir, filename);
     await writeFile(filePath, buffer);
+
+    // Remove avatar anterior do disco para evitar acumulação de ficheiros órfãos
+    if (
+      existing.avatar_url &&
+      existing.avatar_url.startsWith('/uploads/avatars/') &&
+      !existing.avatar_url.includes('..')
+    ) {
+      const oldName = path.basename(existing.avatar_url);
+      if (oldName && oldName !== filename) {
+        unlink(path.join(uploadDir, oldName)).catch(() => {});
+      }
+    }
 
     const avatarUrl = `/uploads/avatars/${filename}`;
     const [updated, referralsCount] = await Promise.all([

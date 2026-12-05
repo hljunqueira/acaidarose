@@ -26,16 +26,9 @@ export async function POST(request: NextRequest) {
     }
 
     const customer = await loyaltyRepository.findCustomerByLogin(String(login));
-    if (!customer) {
+    if (!customer || !customer.password_hash) {
       return NextResponse.json(
-        { error: 'Conta não encontrada. Verifique o telemóvel ou faça o registo.' },
-        { status: 404 }
-      );
-    }
-
-    if (!customer.password_hash) {
-      return NextResponse.json(
-        { error: 'Conta sem palavra-passe definida. Solicite a recuperação.' },
+        { error: 'Credenciais inválidas. Verifica os teus dados ou faz o registo.' },
         { status: 401 }
       );
     }
@@ -43,7 +36,7 @@ export async function POST(request: NextRequest) {
     const isMatch = loyaltyAuth.comparePassword(String(password), customer.password_hash);
     if (!isMatch) {
       return NextResponse.json(
-        { error: 'Palavra-passe incorreta.' },
+        { error: 'Credenciais inválidas. Verifica os teus dados ou faz o registo.' },
         { status: 401 }
       );
     }

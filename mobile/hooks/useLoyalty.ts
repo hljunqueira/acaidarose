@@ -1,17 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/services/api';
+import { authStorage } from '@/services/authStorage';
 import { useAuth } from './useAuth';
-
-export interface NotificationItem {
-  id: string;
-  title: string;
-  body: string;
-  image_url?: string | null;
-  tenant_id: string | null;
-  created_at: string;
-}
 
 export interface CampaignItem {
   id: string;
@@ -65,10 +56,28 @@ export interface TransactionItem {
   tenant_city?: string | null;
 }
 
+const TX_PAGE_SIZE = 30;
+
 export function useLoyalty() {
   const queryClient = useQueryClient();
   const { activeStoreId, isAuthenticated, customer, updatePointsBalance } = useAuth();
   const [redeemingRewardId, setRedeemingRewardId] = useState<string | null>(null);
+  const [cachedVouchers, setCachedVouchers] = useState<VoucherItem[]>([]);
+  const [extraTransactions, setExtraTransactions] = useState<TransactionItem[]>([]);
+  const [hasMoreTransactions, setHasMoreTransactions] = useState(false);
+  const [isLoadingMoreTransactions, setIsLoadingMoreTransactions] = useState(false);
+
+  // Hidrata cache local de vouchers ativos para contingência offline no balcão
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setCachedVouchers([]);
+      return;
+    }
+    authStorage
+      .getCachedVouchers()
+      .then((list) => setCachedVouchers(list as VoucherItem[]))
+      .catch(() => {});
+  }, [isAuthenticated, customer?.id]);
 
   // 1. Catálogo de Prémios Ativos da loja selecionada
   const rewardsQuery = useQuery({
@@ -92,102 +101,85 @@ export function useLoyalty() {
         };
       };
     },
-    staleTime: 1000 * 10,
-    refetchInterval: 1000 * 30,
+    staleTime: 1000 * 30,
+    refetchInterval: 1000 * 60,
     refetchOnWindowFocus: true,
   });
 
-  // 2. Vouchers do Cliente (só quando autenticado)
+  // 2. Vouchers do Cliente (só quando autenticado) com persistência offline dos ativos
   const vouchersQuery = useQuery({
     queryKey: ['loyalty_vouchers', customer?.id],
     enabled: isAuthenticated,
     queryFn: async () => {
       const res = await api.get('/api/loyalty/vouchers');
-      return (res.data?.vouchers || []) as VoucherItem[];
+      const list = (res.data?.vouchers || []) as VoucherItem[];
+      const activeOnly = list.filter(
+        (v) => v.status === 'ACTIVE' && new Date(v.expires_at) > new Date()
+      );
+      authStorage.saveCachedVouchers(activeOnly).catch(() => {});
+      return list;
     },
-    staleTime: 1000 * 5,
-    refetchInterval: isAuthenticated ? 1000 * 8 : false,
+    staleTime: 1000 * 15,
+    refetchInterval: isAuthenticated ? 1000 * 30 : false,
     refetchOnWindowFocus: true,
   });
 
-  // 3. Extrato de Transações (só quando autenticado)
+  // 3. Extrato de Transações (com suporte a paginação incremental)
   const transactionsQuery = useQuery({
     queryKey: ['loyalty_transactions', customer?.id],
     enabled: isAuthenticated,
     queryFn: async () => {
       const res = await api.get('/api/loyalty/transactions', {
-        params: { limit: 50 },
+        params: { limit: TX_PAGE_SIZE, offset: 0 },
       });
       if (res.data?.balance !== undefined) {
         updatePointsBalance(res.data.balance);
       }
+      const list = (res.data?.transactions || []) as TransactionItem[];
+      setExtraTransactions([]);
+      setHasMoreTransactions(list.length >= TX_PAGE_SIZE);
       return {
         balance: res.data?.balance ?? 0,
-        transactions: (res.data?.transactions || []) as TransactionItem[],
+        transactions: list,
       };
     },
-    staleTime: 1000 * 5,
-    refetchInterval: isAuthenticated ? 1000 * 8 : false,
+    staleTime: 1000 * 15,
+    refetchInterval: isAuthenticated ? 1000 * 30 : false,
     refetchOnWindowFocus: true,
   });
 
-  // 4. Notificações / Avisos da Franqueadora (funciona também no Expo Go via notificação local + banner)
-  const notificationsQuery = useQuery({
-    queryKey: ['loyalty_notifications', customer?.id, activeStoreId],
-    enabled: isAuthenticated,
-    queryFn: async () => {
-      const res = await api.get('/api/loyalty/notifications', {
-        params: activeStoreId ? { tenantId: activeStoreId } : undefined,
+  const loadMoreTransactions = useCallback(async () => {
+    if (!isAuthenticated || isLoadingMoreTransactions || !hasMoreTransactions) return;
+    const baseList = transactionsQuery.data?.transactions || [];
+    const offset = baseList.length + extraTransactions.length;
+    try {
+      setIsLoadingMoreTransactions(true);
+      const res = await api.get('/api/loyalty/transactions', {
+        params: { limit: TX_PAGE_SIZE, offset },
       });
-      return (res.data?.notifications || []) as NotificationItem[];
-    },
-    staleTime: 1000 * 5,
-    refetchInterval: isAuthenticated ? 1000 * 10 : false,
-    refetchOnWindowFocus: true,
-  });
-
-  const lastNotifiedIdRef = useRef<string | null>(null);
-  const notificationsList = notificationsQuery.data || [];
-
-  useEffect(() => {
-    const latest = notificationsList[0];
-    if (!latest) return;
-
-    if (lastNotifiedIdRef.current === null) {
-      // Primeira carga: marca como visto sem disparar spam de notificações antigas
-      lastNotifiedIdRef.current = latest.id;
-      return;
-    }
-
-    if (lastNotifiedIdRef.current !== latest.id) {
-      lastNotifiedIdRef.current = latest.id;
-      if (Platform.OS !== 'web') {
-        (async () => {
-          try {
-            const Notifications = await import('expo-notifications');
-            const { status } = await Notifications.getPermissionsAsync();
-            let granted = status === 'granted';
-            if (!granted) {
-              const req = await Notifications.requestPermissionsAsync();
-              granted = req.status === 'granted';
-            }
-            if (granted) {
-              await Notifications.scheduleNotificationAsync({
-                content: {
-                  title: latest.title,
-                  body: latest.body,
-                  sound: true,
-                },
-                trigger: null,
-              });
-            }
-          } catch {}
-        })();
+      const nextBatch = (res.data?.transactions || []) as TransactionItem[];
+      if (nextBatch.length > 0) {
+        setExtraTransactions((prev) => {
+          const existingIds = new Set([...baseList.map((t) => t.id), ...prev.map((t) => t.id)]);
+          const unique = nextBatch.filter((t) => !existingIds.has(t.id));
+          return [...prev, ...unique];
+        });
       }
+      setHasMoreTransactions(nextBatch.length >= TX_PAGE_SIZE);
+    } catch {
+      // mantém estado atual em falha de rede
+    } finally {
+      setIsLoadingMoreTransactions(false);
     }
-  }, [notificationsList]);
+  }, [
+    isAuthenticated,
+    isLoadingMoreTransactions,
+    hasMoreTransactions,
+    transactionsQuery.data?.transactions,
+    extraTransactions.length,
+  ]);
 
-  // 5. Mutação de Resgate de Prêmio
+  // 4. Mutação de Resgate de Prémio
   const redeemMutation = useMutation({
     mutationFn: async (rewardId: string) => {
       setRedeemingRewardId(rewardId);
@@ -206,10 +198,15 @@ export function useLoyalty() {
     },
   });
 
-  const allVouchers = vouchersQuery.data || [];
+  const allVouchers =
+    vouchersQuery.data !== undefined ? vouchersQuery.data : cachedVouchers;
   const activeVouchers = allVouchers.filter(
     (v) => v.status === 'ACTIVE' && new Date(v.expires_at) > new Date()
   );
+  const combinedTransactions = [
+    ...(transactionsQuery.data?.transactions || []),
+    ...extraTransactions,
+  ];
 
   return {
     rewards: rewardsQuery.data?.rewards || [],
@@ -223,20 +220,21 @@ export function useLoyalty() {
 
     vouchers: allVouchers,
     activeVouchers,
-    isLoadingVouchers: vouchersQuery.isLoading,
+    isOfflineVouchersCache: vouchersQuery.isError && cachedVouchers.length > 0,
+    isLoadingVouchers: vouchersQuery.isLoading && cachedVouchers.length === 0,
     isRefetchingVouchers: vouchersQuery.isRefetching,
     isErrorVouchers: vouchersQuery.isError,
     refetchVouchers: vouchersQuery.refetch,
 
-    transactions: transactionsQuery.data?.transactions || [],
+    transactions: combinedTransactions,
     balance: transactionsQuery.data?.balance ?? customer?.points_balance ?? 0,
+    hasMoreTransactions,
+    isLoadingMoreTransactions,
+    loadMoreTransactions,
     isLoadingTransactions: transactionsQuery.isLoading,
     isRefetchingTransactions: transactionsQuery.isRefetching,
     isErrorTransactions: transactionsQuery.isError,
     refetchTransactions: transactionsQuery.refetch,
-
-    notifications: notificationsList,
-    refetchNotifications: notificationsQuery.refetch,
 
     redeemReward: redeemMutation.mutateAsync,
     isRedeeming: redeemMutation.isPending,

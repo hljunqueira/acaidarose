@@ -219,3 +219,36 @@
           - Filtro por Menu no Controle Granular do Cardápio (`SiteCatalogVisibilityEditor.tsx`): clicar no menu filtra abaixo apenas os produtos e grupos de opcionais vinculados a ele.
           - Seletor de Produtos em Especialidades da Casa (`SiteSpecialsProductPicker.tsx`, `LandingSpecials.tsx`, `types/siteConfig.ts`): escolha manual com miniatura, filtro por menu, busca e ordenação (`↑`/`↓`) dos produtos exibidos em `Especialidades da Casa`.
           - Validação: `npx tsc --noEmit` (0 erros).
+      19. Auditoria Pré-Play Store (Android) e Pré-App Store (iOS) + Correções P0/P1 do App Açaí da Rose Cashback:
+          - Config Expo/EAS (`mobile/app.json`, `mobile/.easignore`, `mobile/app/_layout.tsx`):
+            - Adicionados `android.versionCode: 1`, `android.blockedPermissions`, `ios.buildNumber: "1"`, `ios.infoPlist.ITSAppUsesNonExemptEncryption: false`, `ios.privacyManifests` (PrivacyInfo Apple), e config plugins `expo-image-picker`, `expo-location`, `expo-local-authentication` e `expo-secure-store`.
+            - Criado `mobile/.easignore` excluindo `*.apk`, `*.aab`, `esbocos/`, `telas/`, `PDR.md` e `.env`.
+            - Removidos 5 ecrãs modais mortos (`modal/{editar-perfil,ementa,lojas,voucher,qrcode}.tsx`), `HeroHomeCard.tsx` e `acai_copo_hero.png`.
+          - Segurança Backend Loyalty (`lib/services/loyaltyAuth.ts`, `lib/repositories/loyaltyRepository.ts`, `app/api/loyalty/*`):
+            - Fail-fast em produção se `JWT_LOYALTY_SECRET` / `JWT_REFRESH_SECRET` ausentes; `crypto.timingSafeEqual` em `verifyAccessToken` e `/auth/refresh`; bloqueio de refresh tokens revogados (`NULL`).
+            - Criado `POST /api/loyalty/auth/logout` (limpa `push_token` e revoga `refresh_token_hash`); rotação de tokens ao alterar senha no perfil; verificação `status = 'ACTIVE'` em `transactions`, `vouchers`, `notifications`, `push-token` e `rewards/redeem`; clamp `limit`/`offset`.
+            - Removida enumeração de contas em `login` e `forgot-password`; validação estrita em `register`; magic bytes + limpeza de avatar antigo em `avatar/route.ts`; removido `ALTER TABLE` de dentro da transação de resgate e adicionado `r.deleted_at IS NULL` em `listActiveRewards`.
+          - Bugs & UX Mobile (`mobile/`):
+            - Novo `AvatarActionSheet.tsx` substituindo `Alert.alert` de 4 botões em `perfil.tsx` e `editar-perfil.tsx` (limite de 3 botões no Android).
+            - `useStores.ts` + `lojas.tsx`: GPS não dispara mais prompt no boot (acionado via botão explícito em Lojas; consulta passiva se já autorizado).
+            - `voucher.tsx` e `QRCodeContent.tsx`: restaura brilho automático do sistema no Android (`restoreSystemBrightnessAsync`).
+            - `convidar.tsx`: corrigida leitura `res.data?.customer?.referrals_count`.
+            - `(tabs)/_layout.tsx`: `backBehavior="history"` para botão Voltar físico do Android; `KeyboardAvoidingView` Android em `registo.tsx` e `editar-perfil.tsx`; `insets.bottom` em `app/index.tsx` e `(tabs)/index.tsx`; `replaceAsync` no vídeo de onboarding.
+            - `useAuth.ts`, `authStorage.ts`, `api.ts`, `useLoyalty.ts`, `storeHours.ts`, `avatarPicker.ts`: HTTPS forçado em prod, limpeza de `queryClient` no logout/eliminação, preferência biométrica explícita (`unset`/`enabled`/`disabled`), texto de biometria por plataforma, polling reduzido (30–60s) e deduplicação global de notificações locais, fix hora `24:xx` e férias em `storeHours.ts`, compressão `quality: 0.45` e mensagens limpas em `avatarPicker.ts`.
+          - Legal & PT-PT (`mobile/constants/LegalContent.ts`, `modal/{privacidade,termos}.tsx`, `app/privacidade/page.tsx`, `mobile/hooks/useLanguage.ts`):
+            - Identificação legal `Rose & Vavá Portugal Lda`, email `contato@acaidarose.pt`, URL `https://app.acaidarose.pt/eliminar-conta`, divulgação explícita de fotos/GPS/push tokens e sincronização dos modais pré-login com `/api/loyalty/settings`.
+            - Ajustes PT-PT (`Os teus pontos atuais`, `Desliza para baixo`, `Prémios`) e substituição global de placeholders em `t()`.
+      20. Evolução Funcional do App Cashback (Ondas 1, 2 e 3 + Somente Push Nativo):
+          - **Onda 1 (Offline, Férias, Lojas & Push-Only)**:
+            - Removido polling de `/api/loyalty/notifications` e banner efémero da Home (`useLoyalty.ts`, `(tabs)/index.tsx`), operando exclusivamente com Push nativo (FCM/APNs).
+            - Cache offline de vouchers ativos em `authStorage.ts` + aviso sem rede em `voucher.tsx`.
+            - Aviso de férias no `GlobalHeader.tsx`, `lojas.tsx` e `ementa.tsx`; filtro de disponibilidade por horário (`isProductTimeAvailable`) e atalho "Como chegar" em `ementa.tsx`.
+            - `lojas.tsx` com horário semanal expansível (`seg–dom`), `aboutText`, botões WhatsApp e Instagram; `useAuth.setActiveStoreId` sincroniza `tenant_id` no servidor via `PATCH /api/loyalty/profile`.
+          - **Onda 2 (Home, Extrato & Perfil)**:
+            - Home (`(tabs)/index.tsx`): card "Como ganhar pontos" para clientes com 0 pontos (`points_rate.points_per_euro`) e lembrete de Bónus de Aniversário quando `birth_date` vazio.
+            - Extrato (`extrato.tsx`): resumo do período (`+pts ganhos` / `-pts trocados`), filtro por loja e paginação incremental ("Carregar mais movimentos").
+            - Perfil (`perfil.tsx`): Pull-to-Refresh, toggle de Notificações Push, "Falar com a Loja" via WhatsApp/Telefone configurado na unidade ativa, lembrete de aniversário e versão da app no rodapé.
+          - **Onda 3 (Favoritos & Convidar)**:
+            - `ementa.tsx`: Favoritos persistidos localmente (`Heart` nos cards e no detalhe + aba `Favoritos`), remoção do card de regras de bases e dos valores nos chips de opcionais.
+            - `convidar.tsx`: Pull-to-Refresh + botão direto "Enviar por WhatsApp".
+          - Traduções PT/EN/ES completas em `useLanguage.ts` e validação com `tsc --noEmit` (0 erros) + `expo export --platform android` (exit 0).

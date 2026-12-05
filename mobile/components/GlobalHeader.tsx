@@ -8,6 +8,7 @@ import { useStores, getStoreShortLabel } from '@/hooks/useStores';
 import { useHaptics } from '@/hooks/useHaptics';
 import { resolveMediaUrl } from '@/services/api';
 import { getStoreOpenStatus } from '@/utils/storeHours';
+import { getActiveVacationNotice } from '@/utils/storeVacation';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { Colors } from '@/constants/Colors';
 import { User as UserIcon, MapPin, ChevronDown } from 'lucide-react-native';
@@ -21,6 +22,7 @@ export function GlobalHeader() {
 
   const avatarUri = resolveMediaUrl(customer?.avatar_url);
   const openStatus = getStoreOpenStatus(activeStore?.openingHours);
+  const activeVacation = getActiveVacationNotice(activeStore?.openingHours);
   const firstName = customer?.name?.trim()?.split(/\s+/)[0] || '';
 
   const storeDisplayName = activeStore
@@ -107,7 +109,20 @@ export function GlobalHeader() {
             <Text style={styles.storeBadgeName} numberOfLines={1}>
               {storeDisplayName}
             </Text>
-            {openStatus ? (
+            {activeVacation ? (
+              <View
+                style={{
+                  backgroundColor: Colors.goldLight,
+                  paddingHorizontal: 6,
+                  paddingVertical: 1.5,
+                  borderRadius: 6,
+                }}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '800', color: Colors.goldDark }}>
+                  {t('storeVacationBadge')}
+                </Text>
+              </View>
+            ) : openStatus ? (
               <View
                 style={[
                   styles.statusDot,

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Share, Platform } from 'react-native';
 import { Colors } from '@/constants/Colors';
 import { SubPageHeader } from '@/components/SubPageHeader';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -32,7 +32,7 @@ export default function VoucherScreen() {
     name?: string;
     expiresAt?: string;
   }>();
-  const { vouchers, refetchVouchers, refetchTransactions } = useLoyalty();
+  const { vouchers, isErrorVouchers, refetchVouchers, refetchTransactions } = useLoyalty();
   const [copied, setCopied] = useState(false);
 
   const matchedVoucher = useMemo(
@@ -94,7 +94,11 @@ export default function VoucherScreen() {
         ScreenCaptureMod?.allowScreenCaptureAsync?.()?.catch?.(() => {});
       } catch {}
       try {
-        BrightnessMod?.setBrightnessAsync?.(originalBrightness)?.catch?.(() => {});
+        if (Platform.OS === 'android' && typeof BrightnessMod?.restoreSystemBrightnessAsync === 'function') {
+          BrightnessMod.restoreSystemBrightnessAsync().catch(() => {});
+        } else {
+          BrightnessMod?.setBrightnessAsync?.(originalBrightness)?.catch?.(() => {});
+        }
       } catch {}
     };
   }, []);
@@ -193,6 +197,30 @@ export default function VoucherScreen() {
                     <Text style={styles.scannerStatusText}>{t('opticalReaderActive')}</Text>
                   </View>
                 </View>
+
+                {isErrorVouchers ? (
+                  <View
+                    style={{
+                      width: '100%',
+                      backgroundColor: Colors.goldLight,
+                      borderRadius: 10,
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      marginBottom: 10,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: Colors.goldDark,
+                        textAlign: 'center',
+                      }}
+                    >
+                      {t('voucherOfflineNote')}
+                    </Text>
+                  </View>
+                ) : null}
               </>
             )}
 

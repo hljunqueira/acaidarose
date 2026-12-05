@@ -18,17 +18,28 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get('limit') || '20', 10);
-    const offset = parseInt(searchParams.get('offset') || '0', 10);
+    const parsedLimit = parseInt(searchParams.get('limit') || '20', 10);
+    const parsedOffset = parseInt(searchParams.get('offset') || '0', 10);
+    const limit = Math.min(100, Math.max(1, Number.isFinite(parsedLimit) ? parsedLimit : 20));
+    const offset = Math.max(0, Number.isFinite(parsedOffset) ? parsedOffset : 0);
 
-    const [transactions, customer] = await Promise.all([
-      loyaltyRepository.listCustomerTransactions(payload.customerId, limit, offset),
-      loyaltyRepository.findCustomerById(payload.customerId),
-    ]);
+    const customer = await loyaltyRepository.findCustomerById(payload.customerId);
+    if (!customer || customer.status !== 'ACTIVE') {
+      return NextResponse.json(
+        { error: 'Conta inativa ou não encontrada.' },
+        { status: 401 }
+      );
+    }
+
+    const transactions = await loyaltyRepository.listCustomerTransactions(
+      payload.customerId,
+      limit,
+      offset
+    );
 
     return NextResponse.json(
       {
-        balance: customer?.points_balance ?? 0,
+        balance: customer.points_balance ?? 0,
         transactions,
       },
       { status: 200, headers: { 'Cache-Control': 'no-store, max-age=0' } }

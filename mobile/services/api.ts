@@ -25,7 +25,8 @@ function resolveApiBaseUrl(): string {
   const PRODUCTION_API_URL = 'https://app.acaidarose.pt';
 
   if (!__DEV__) {
-    return envUrl && !isLocalEnvUrl ? envUrl : PRODUCTION_API_URL;
+    const prodUrl = envUrl && !isLocalEnvUrl ? envUrl : PRODUCTION_API_URL;
+    return prodUrl.replace(/^http:\/\//i, 'https://');
   }
 
   return envUrl || PRODUCTION_API_URL;
@@ -42,6 +43,9 @@ export function resolveMediaUrl(url?: string | null): string | null {
     trimmed.startsWith('data:') ||
     trimmed.startsWith('file://')
   ) {
+    if (!__DEV__ && /^http:\/\/(app\.|api\.|www\.)?acaidarose\.pt/i.test(trimmed)) {
+      return trimmed.replace(/^http:\/\//i, 'https://');
+    }
     return trimmed;
   }
   return `${API_BASE_URL}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
@@ -58,10 +62,23 @@ export const api = axios.create({
 });
 
 let sessionExpiredHandler: (() => void) | null = null;
+let queryClearHandler: (() => void) | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 
 export function registerSessionExpiredHandler(cb: () => void) {
   sessionExpiredHandler = cb;
+}
+
+export function registerQueryClearHandler(cb: () => void) {
+  queryClearHandler = cb;
+}
+
+export function clearAppQueryCache() {
+  try {
+    queryClearHandler?.();
+  } catch {
+    // ignore
+  }
 }
 
 async function performTokenRefresh(): Promise<string | null> {

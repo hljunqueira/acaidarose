@@ -144,6 +144,7 @@ export default function TabLayout() {
 
       <View style={{ flex: 1 }}>
         <Tabs
+          backBehavior="history"
           tabBar={(props) => (
             <MinimalistFloatingTabBar {...props} bottomInset={insets.bottom} />
           )}

@@ -6,6 +6,8 @@ const KEY_CUSTOMER_DATA = 'rose_customer_data';
 const KEY_ACTIVE_STORE_ID = 'rose_active_store_id';
 const KEY_BIOMETRIC_ENABLED = 'rose_biometric_enabled';
 const KEY_APP_LANGUAGE = 'rose_app_language';
+const KEY_CACHED_VOUCHERS = 'rose_cached_vouchers';
+const KEY_FAVORITE_PRODUCTS = 'rose_favorite_products';
 
 export const authStorage = {
   async saveTokens(accessToken: string, refreshToken: string): Promise<void> {
@@ -83,6 +85,17 @@ export const authStorage = {
     }
   },
 
+  async getBiometricPreference(): Promise<'enabled' | 'disabled' | 'unset'> {
+    try {
+      const val = await SecureStore.getItemAsync(KEY_BIOMETRIC_ENABLED);
+      if (val === '1') return 'enabled';
+      if (val === '0') return 'disabled';
+      return 'unset';
+    } catch {
+      return 'unset';
+    }
+  },
+
   async saveLanguage(lang: string): Promise<void> {
     try {
       await SecureStore.setItemAsync(KEY_APP_LANGUAGE, lang);
@@ -97,11 +110,52 @@ export const authStorage = {
     }
   },
 
+  async saveCachedVouchers(vouchers: any[]): Promise<void> {
+    try {
+      const compact = (vouchers || []).slice(0, 6).map((v) => ({
+        id: v.id,
+        voucher_code: v.voucher_code,
+        status: v.status,
+        expires_at: v.expires_at,
+        redeemed_at: v.redeemed_at ?? null,
+        reward: v.reward ? { name: v.reward.name, points_cost: v.reward.points_cost, category: v.reward.category, image_url: null } : undefined,
+      }));
+      await SecureStore.setItemAsync(KEY_CACHED_VOUCHERS, JSON.stringify(compact));
+    } catch {}
+  },
+
+  async getCachedVouchers(): Promise<any[]> {
+    try {
+      const raw = await SecureStore.getItemAsync(KEY_CACHED_VOUCHERS);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async saveFavoriteProductIds(ids: string[]): Promise<void> {
+    try {
+      await SecureStore.setItemAsync(KEY_FAVORITE_PRODUCTS, JSON.stringify(ids.slice(0, 40)));
+    } catch {}
+  },
+
+  async getFavoriteProductIds(): Promise<string[]> {
+    try {
+      const raw = await SecureStore.getItemAsync(KEY_FAVORITE_PRODUCTS);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
   async clearSession(): Promise<void> {
     try {
       await SecureStore.deleteItemAsync(KEY_ACCESS_TOKEN);
       await SecureStore.deleteItemAsync(KEY_REFRESH_TOKEN);
       await SecureStore.deleteItemAsync(KEY_CUSTOMER_DATA);
+      await SecureStore.deleteItemAsync(KEY_CACHED_VOUCHERS);
     } catch (e) {
       console.warn('Erro ao limpar sessão:', e);
     }

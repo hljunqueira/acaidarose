@@ -67,6 +67,7 @@ export function useStores() {
   const { activeStoreId, setActiveStoreId } = useAuth();
   const [distanceByStoreId, setDistanceByStoreId] = useState<Record<string, number>>({});
   const [isGpsDetected, setIsGpsDetected] = useState(false);
+  const [isDetectingGps, setIsDetectingGps] = useState(false);
 
   const tenantsQuery = useQuery({
     queryKey: ['tenants', 'cashbackOnly'],
@@ -80,89 +81,84 @@ export function useStores() {
           name: cleanStoreDisplayName(t.name),
         }));
     },
-    staleTime: 1000 * 30,
-    refetchInterval: 1000 * 30,
+    staleTime: 1000 * 60,
+    refetchInterval: 1000 * 60,
     refetchOnWindowFocus: true,
   });
 
   const stores = tenantsQuery.data || [];
 
-  // Define loja inicial dinamicamente se ainda não houver seleção guardada
-  useEffect(() => {
-    if (!stores.length) return;
-    const exists = activeStoreId && stores.some((s) => s.id === activeStoreId);
-    if (!exists) {
-      const defaultStore = stores.find((s) => s.isHeadquarters) || stores[0];
-      if (defaultStore) {
-        setActiveStoreId(defaultStore.id);
-      }
-    }
-  }, [stores, activeStoreId, setActiveStoreId]);
+  const computeDistances = async (requestPermission: boolean): Promise<StoreTenant | null> => {
+    if (!stores.length) return null;
+    try {
+      setIsDetectingGps(true);
+      const perm = requestPermission
+        ? await Location.requestForegroundPermissionsAsync()
+        : await Location.getForegroundPermissionsAsync();
 
-  // Deteção de loja mais próxima por GPS (opcional e não-bloqueante)
-  useEffect(() => {
-    if (!stores.length) return;
-    let mounted = true;
+      if (perm.status !== 'granted') return null;
 
-    async function detectGpsDistances() {
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== 'granted' || !mounted) return;
+      const loc = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      if (!loc?.coords) return null;
 
-        const loc = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        if (!loc?.coords || !mounted) return;
+      const { latitude, longitude } = loc.coords;
+      const distances: Record<string, number> = {};
+      let closestStore: StoreTenant | null = null;
+      let minDistance = Infinity;
 
-        const { latitude, longitude } = loc.coords;
-        const distances: Record<string, number> = {};
-        let closestStore: StoreTenant | null = null;
-        let minDistance = Infinity;
-
-        for (const store of stores) {
-          let coords = extractCoordsFromMapsUrl(store.googleMapsUrl);
-          if (!coords && (store.address || store.city)) {
-            try {
-              const queryAddress = [store.address, store.city, 'Portugal'].filter(Boolean).join(', ');
-              const geo = await Location.geocodeAsync(queryAddress);
-              if (geo?.[0]) {
-                coords = { latitude: geo[0].latitude, longitude: geo[0].longitude };
-              }
-            } catch {
-              // Ignora falha de geocoding individual
+      for (const store of stores) {
+        let coords = extractCoordsFromMapsUrl(store.googleMapsUrl);
+        if (!coords && (store.address || store.city)) {
+          try {
+            const queryAddress = [store.address, store.city, 'Portugal'].filter(Boolean).join(', ');
+            const geo = await Location.geocodeAsync(queryAddress);
+            if (geo?.[0]) {
+              coords = { latitude: geo[0].latitude, longitude: geo[0].longitude };
             }
-          }
-
-          if (coords) {
-            const dist = getDistanceKm(latitude, longitude, coords.latitude, coords.longitude);
-            distances[store.id] = dist;
-            if (dist < minDistance) {
-              minDistance = dist;
-              closestStore = store;
-            }
+          } catch {
+            // Ignora falha de geocoding individual
           }
         }
 
-        if (!mounted) return;
-        if (Object.keys(distances).length > 0) {
-          setDistanceByStoreId(distances);
-          setIsGpsDetected(true);
+        if (coords) {
+          const dist = getDistanceKm(latitude, longitude, coords.latitude, coords.longitude);
+          distances[store.id] = dist;
+          if (dist < minDistance) {
+            minDistance = dist;
+            closestStore = store;
+          }
         }
-
-        // Só auto-seleciona a loja mais próxima se o utilizador ainda não escolheu manualmente uma loja
-        const manuallySaved = await authStorage.getActiveStoreId();
-        if (!manuallySaved && closestStore && mounted) {
-          setActiveStoreId(closestStore.id);
-        }
-      } catch {
-        // Fallback silencioso
       }
-    }
 
-    detectGpsDistances();
-    return () => {
-      mounted = false;
-    };
+      if (Object.keys(distances).length > 0) {
+        setDistanceByStoreId(distances);
+        setIsGpsDetected(true);
+      }
+
+      if (closestStore) {
+        if (requestPermission) {
+          await setActiveStoreId(closestStore.id);
+        } else {
+          const manuallySaved = await authStorage.getActiveStoreId();
+          if (!manuallySaved) {
+            await setActiveStoreId(closestStore.id);
+          }
+        }
+      }
+      return closestStore;
+    } catch {
+      return null;
+    } finally {
+      setIsDetectingGps(false);
+    }
+  };
+
+  // Só calcula distâncias automaticamente se a permissão de GPS JÁ tiver sido concedida antes (não dispara prompt no boot)
+  useEffect(() => {
+    if (!stores.length) return;
+    computeDistances(false).catch(() => {});
   }, [stores.length]);
 
   const activeStore = useMemo(() => {
@@ -196,6 +192,8 @@ export function useStores() {
     distanceByStoreId,
     activeDistanceKm: activeStore ? distanceByStoreId[activeStore.id] ?? null : null,
     isGpsDetected,
+    isDetectingGps,
+    detectNearestByGps: () => computeDistances(true),
     isLoading: tenantsQuery.isLoading,
     isError: tenantsQuery.isError,
     refetch: tenantsQuery.refetch,

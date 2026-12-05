@@ -14,6 +14,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 });
     }
 
+    const customer = await loyaltyRepository.findCustomerById(payload.customerId);
+    if (!customer || customer.status !== 'ACTIVE') {
+      return NextResponse.json({ error: 'Conta inativa ou não encontrada.' }, { status: 401 });
+    }
+
     const { searchParams } = new URL(request.url);
     const tenantId = searchParams.get('tenantId') || payload.tenantId || null;
 

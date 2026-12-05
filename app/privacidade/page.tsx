@@ -20,7 +20,7 @@ export default function PrivacidadePage() {
             Política de Privacidade
           </h1>
           <p className="text-xs text-purple-900/60">
-            Última atualização: 2026
+            Responsável pelo tratamento: Rose &amp; Vavá Portugal Lda (Açaí da Rose, Figueira da Foz, Portugal) · Última atualização: 2026
           </p>
         </header>
 
@@ -29,8 +29,9 @@ export default function PrivacidadePage() {
           <p>
             Para operar o programa de fidelidade Açaí da Rose Cashback, recolhemos apenas os dados
             estritamente necessários: nome, @username, número de telemóvel, email (opcional), NIF
-            (opcional), data de nascimento (opcional), foto de perfil (opcional), loja preferida e
-            histórico de pontos e vouchers.
+            (opcional), data de nascimento (opcional), foto de perfil (opcional), loja preferida,
+            token de notificações do dispositivo (quando autorizado) e histórico de pontos e
+            vouchers.
           </p>
         </section>
 

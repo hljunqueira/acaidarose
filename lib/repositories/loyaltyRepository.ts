@@ -180,7 +180,7 @@ export const loyaltyRepository = {
   async updateCustomerPassword(customerId: string, passwordHash: string): Promise<void> {
     await query(
       `UPDATE loyalty_customers 
-       SET password_hash = $1, updated_at = NOW() 
+       SET password_hash = $1, refresh_token_hash = NULL, updated_at = NOW() 
        WHERE id = $2`,
       [passwordHash, customerId]
     );
@@ -598,6 +598,7 @@ export const loyaltyRepository = {
        FROM loyalty_rewards r
        LEFT JOIN product_containers pc ON pc.id = r.product_container_id
        WHERE r.active = TRUE
+         AND r.deleted_at IS NULL
          AND (r.tenant_id IS NULL OR r.tenant_id = $1 OR $1 IS NULL)
        ORDER BY r.order_index ASC, r.points_cost ASC`,
       [tenantId || null]
@@ -619,18 +620,17 @@ export const loyaltyRepository = {
     tenantId: string
   ): Promise<LoyaltyVoucher> {
     return await withTransaction(async (client) => {
-      // 1. Busca e trava o cliente
+      // 1. Busca e trava o cliente ativo
       const custRes = await client.query(
-        `SELECT points_balance FROM loyalty_customers WHERE id = $1 FOR UPDATE`,
+        `SELECT points_balance FROM loyalty_customers WHERE id = $1 AND status = 'ACTIVE' FOR UPDATE`,
         [customerId]
       );
       const customer = custRes.rows[0];
       if (!customer) {
-        throw new Error('Cliente não encontrado.');
+        throw new Error('Cliente não encontrado ou conta inativa.');
       }
 
       // 2. Busca o prémio ativo e não excluído
-      await client.query(`ALTER TABLE loyalty_rewards ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ`);
       const rewardRes = await client.query(
         `SELECT * FROM loyalty_rewards WHERE id = $1 AND active = TRUE AND deleted_at IS NULL LIMIT 1`,
         [rewardId]

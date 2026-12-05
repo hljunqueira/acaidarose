@@ -15,11 +15,36 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "pt.acaidarose.fidelidade",
+      "buildNumber": "1",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Usa o Face ID para entrar na tua conta e ver os teus pontos rapidamente.",
         "NSPhotoLibraryUsageDescription": "Permite escolher uma foto da tua galeria para o teu perfil Açaí da Rose.",
         "NSCameraUsageDescription": "Permite tirar uma fotografia para o teu perfil Açaí da Rose.",
         "NSLocationWhenInUseUsageDescription": "Permite identificar a loja Açaí da Rose mais próxima de ti."
+      },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyCollectedDataTypes": [],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": ["C617.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": ["35F9.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": ["E174.1"]
+          }
+        ]
       },
       "associatedDomains": [
         "applinks:acaidarose.pt",
@@ -27,11 +52,19 @@
       ]
     },
     "android": {
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#4A0E4E"
       },
       "package": "pt.acaidarose.fidelidade",
+      "blockedPermissions": [
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "intentFilters": [
         {
           "action": "VIEW",
@@ -58,7 +91,35 @@
     "plugins": [
       "expo-router",
       "expo-video",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permite escolher uma foto da tua galeria para o teu perfil Açaí da Rose.",
+          "cameraPermission": "Permite tirar uma fotografia para o teu perfil Açaí da Rose."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Permite identificar a loja Açaí da Rose mais próxima de ti.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isIosBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Usa o Face ID para entrar na tua conta e ver os teus pontos rapidamente."
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true,
+          "faceIDPermission": "Usa o Face ID para proteger a tua sessão Açaí da Rose."
+        }
+      ]
     ]
   }
 }

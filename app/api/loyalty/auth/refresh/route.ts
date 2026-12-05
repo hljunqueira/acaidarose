@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
@@ -23,11 +24,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Conta não encontrada ou inativa.' }, { status: 401 });
     }
 
-    // Se já houver refresh_token_hash guardado, exige correspondência exata (rotação)
+    // Exige refresh_token_hash ativo e correspondência exata em tempo constante (rotação/revogação)
     const incomingHash = loyaltyAuth.hashRefreshToken(refreshToken);
     const storedHash = (customer as any).refresh_token_hash as string | null | undefined;
-    if (storedHash && storedHash !== incomingHash) {
-      return NextResponse.json({ error: 'Token de atualização inválido ou já utilizado.' }, { status: 401 });
+    if (
+      !storedHash ||
+      storedHash.length !== incomingHash.length ||
+      !crypto.timingSafeEqual(Buffer.from(storedHash, 'utf8'), Buffer.from(incomingHash, 'utf8'))
+    ) {
+      return NextResponse.json({ error: 'Token de atualização inválido, revogado ou já utilizado.' }, { status: 401 });
     }
 
     const newAccessToken = loyaltyAuth.generateAccessToken(

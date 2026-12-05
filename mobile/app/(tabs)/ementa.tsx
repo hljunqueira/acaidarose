@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,11 +9,12 @@ import {
   RefreshControl,
   Modal,
   Platform,
+  Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { UtensilsCrossed, Search, X, ChevronRight, Play } from 'lucide-react-native';
+import { UtensilsCrossed, Search, X, ChevronRight, Play, Heart, Navigation } from 'lucide-react-native';
 import { Colors } from '@/constants/Colors';
 import { ModalHeader } from '@/components/ModalHeader';
 import { SubPageHeader } from '@/components/SubPageHeader';
@@ -24,6 +25,8 @@ import { useMenu, CatalogContainer } from '@/hooks/useMenu';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useHaptics } from '@/hooks/useHaptics';
 import { resolveMediaUrl } from '@/services/api';
+import { authStorage } from '@/services/authStorage';
+import { getActiveVacationNotice, isProductTimeAvailable } from '@/utils/storeVacation';
 
 function DetailVideoPlayer({ uri }: { uri: string }) {
   const player = useVideoPlayer(uri, (p) => {
@@ -45,15 +48,45 @@ function DetailVideoPlayer({ uri }: { uri: string }) {
 export default function EmentaScreen() {
   const insets = useSafeAreaInsets();
   const haptics = useHaptics();
-  const { activeStoreId, refetch: refetchStores } = useStores();
+  const { activeStore, activeStoreId, refetch: refetchStores } = useStores();
   const { language, t } = useLanguage();
   const { data, isLoading, isRefetching, isError, refetch } = useMenu(activeStoreId);
 
   const [selectedMenuId, setSelectedMenuId] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProduct, setSelectedProduct] = useState<CatalogContainer | null>(null);
   const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  useEffect(() => {
+    authStorage.getFavoriteProductIds().then(setFavoriteIds).catch(() => {});
+  }, []);
+
+  const toggleFavorite = (productId: string) => {
+    haptics.light();
+    setFavoriteIds((prev) => {
+      const next = prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId];
+      authStorage.saveFavoriteProductIds(next).catch(() => {});
+      return next;
+    });
+  };
+
+  const activeVacation = getActiveVacationNotice(
+    data?.tenantOpeningHours || activeStore?.openingHours
+  );
+
+  const handleOpenStoreMaps = () => {
+    const target =
+      activeStore?.googleMapsUrl ||
+      `https://maps.google.com/?q=${encodeURIComponent(
+        [activeStore?.address, activeStore?.city, 'Portugal'].filter(Boolean).join(', ')
+      )}`;
+    Linking.openURL(target).catch(() => {});
+  };
 
   const handleManualRefresh = async () => {
     setManualRefreshing(true);
@@ -97,8 +130,17 @@ export default function EmentaScreen() {
 
   const products = useMemo(() => {
     const all = (data?.containers || []).filter(
-      (p) => p.active !== false && p.isAvailableInStore !== false && !p.isCategoryPaused
+      (p) =>
+        p.active !== false &&
+        p.isAvailableInStore !== false &&
+        !p.isCategoryPaused &&
+        isProductTimeAvailable(p.availableHours)
     );
+
+    if (showFavoritesOnly) {
+      const favSet = new Set(favoriteIds);
+      return all.filter((item) => favSet.has(item.id));
+    }
 
     if (normalizedSearch.length > 0) {
       return all.filter((item) => {
@@ -129,13 +171,15 @@ export default function EmentaScreen() {
       }
       return true;
     });
-  }, [data?.containers, categoriesForMenu, activeMenuId, selectedCategoryId, normalizedSearch]);
-
-  const isAcaiMenu = useMemo(() => {
-    const m = menus.find((x) => x.id === activeMenuId);
-    const label = (m?.name || '').toLowerCase();
-    return label.includes('aça') || label.includes('acai');
-  }, [menus, activeMenuId]);
+  }, [
+    data?.containers,
+    categoriesForMenu,
+    activeMenuId,
+    selectedCategoryId,
+    normalizedSearch,
+    showFavoritesOnly,
+    favoriteIds,
+  ]);
 
   const activeOptionGroups = useMemo(() => {
     if (!selectedProduct?.optionGroups?.length) return [];
@@ -220,6 +264,22 @@ export default function EmentaScreen() {
             />
           }
         >
+          {activeVacation ? (
+            <View
+              style={{
+                backgroundColor: Colors.goldLight,
+                borderRadius: 14,
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+                marginBottom: 12,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.goldDark, lineHeight: 18 }}>
+                {activeVacation.message}
+              </Text>
+            </View>
+          ) : null}
+
           {normalizedSearch.length === 0 && menus.length > 0 && (
             <ScrollView
               horizontal
@@ -227,13 +287,14 @@ export default function EmentaScreen() {
               contentContainerStyle={styles.menuTabsRow}
             >
               {menus.map((m) => {
-                const active = m.id === activeMenuId;
+                const active = !showFavoritesOnly && m.id === activeMenuId;
                 return (
                   <TouchableOpacity
                     key={m.id}
                     style={[styles.menuTab, active && styles.menuTabActive]}
                     onPress={() => {
                       haptics.light();
+                      setShowFavoritesOnly(false);
                       setSelectedMenuId(m.id);
                       setSelectedCategoryId(null);
                     }}
@@ -245,6 +306,26 @@ export default function EmentaScreen() {
                   </TouchableOpacity>
                 );
               })}
+              <TouchableOpacity
+                style={[styles.menuTab, showFavoritesOnly && styles.menuTabActive]}
+                onPress={() => {
+                  haptics.light();
+                  setShowFavoritesOnly((prev) => !prev);
+                }}
+                activeOpacity={0.8}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Heart
+                    size={13}
+                    color={showFavoritesOnly ? Colors.textInverse : Colors.primary}
+                    fill={showFavoritesOnly ? Colors.textInverse : 'transparent'}
+                  />
+                  <Text style={[styles.menuTabText, showFavoritesOnly && styles.menuTabTextActive]}>
+                    {t('favoritesChip')}
+                    {favoriteIds.length > 0 ? ` (${favoriteIds.length})` : ''}
+                  </Text>
+                </View>
+              </TouchableOpacity>
             </ScrollView>
           )}
 
@@ -279,20 +360,16 @@ export default function EmentaScreen() {
             </ScrollView>
           )}
 
-          {normalizedSearch.length === 0 && isAcaiMenu && (
-            <View style={styles.rulesNote}>
-              <Text style={styles.rulesNoteText}>{t('menuRuleBases')}</Text>
-              <Text style={styles.rulesNoteText}>{t('menuRuleToppings')}</Text>
-            </View>
-          )}
-
           {products.length === 0 ? (
             <EmptyState
-              title={t('menuEmpty')}
-              description={t('emptyRewardsSub')}
-              actionText={normalizedSearch ? t('filterAll') : t('retryBtn')}
+              title={showFavoritesOnly ? t('noFavoritesTitle') : t('menuEmpty')}
+              description={showFavoritesOnly ? t('noFavoritesSub') : t('emptyRewardsSub')}
+              actionText={
+                showFavoritesOnly || normalizedSearch ? t('filterAll') : t('retryBtn')
+              }
               onAction={() => {
-                if (normalizedSearch) setSearchQuery('');
+                if (showFavoritesOnly) setShowFavoritesOnly(false);
+                else if (normalizedSearch) setSearchQuery('');
                 else refetch();
               }}
             />
@@ -351,6 +428,22 @@ export default function EmentaScreen() {
                       </Text>
                     </View>
 
+                    <TouchableOpacity
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(item.id);
+                      }}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      style={{ padding: 4 }}
+                      activeOpacity={0.7}
+                    >
+                      <Heart
+                        size={17}
+                        color={favoriteIds.includes(item.id) ? Colors.danger : Colors.textMuted}
+                        fill={favoriteIds.includes(item.id) ? Colors.danger : 'transparent'}
+                      />
+                    </TouchableOpacity>
+
                     <ChevronRight size={18} color={Colors.textMuted} />
                   </TouchableOpacity>
                 );
@@ -380,7 +473,7 @@ export default function EmentaScreen() {
             <ModalHeader
               title={getLocalizedName(selectedProduct)}
               subtitle={selectedProduct.categoryName || undefined}
-              showGrabber
+              showGrabber={Platform.OS === 'ios'}
               onClose={() => setSelectedProduct(null)}
             />
 
@@ -403,10 +496,48 @@ export default function EmentaScreen() {
 
               <View style={styles.detailHeaderRow}>
                 <Text style={styles.detailTitle}>{getLocalizedName(selectedProduct)}</Text>
-                <Text style={styles.detailPrice}>
-                  {Number(selectedProduct.precoBase || 0).toFixed(2).replace('.', ',')} €
-                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <TouchableOpacity
+                    onPress={() => toggleFavorite(selectedProduct.id)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    activeOpacity={0.75}
+                  >
+                    <Heart
+                      size={22}
+                      color={favoriteIds.includes(selectedProduct.id) ? Colors.danger : Colors.textMuted}
+                      fill={favoriteIds.includes(selectedProduct.id) ? Colors.danger : 'transparent'}
+                    />
+                  </TouchableOpacity>
+                  <Text style={styles.detailPrice}>
+                    {Number(selectedProduct.precoBase || 0).toFixed(2).replace('.', ',')} €
+                  </Text>
+                </View>
               </View>
+
+              {activeStore ? (
+                <TouchableOpacity
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    borderRadius: 12,
+                    backgroundColor: Colors.primarySoft,
+                    borderWidth: 1,
+                    borderColor: Colors.border,
+                    marginBottom: 12,
+                  }}
+                  onPress={handleOpenStoreMaps}
+                  activeOpacity={0.8}
+                >
+                  <Navigation size={14} color={Colors.primary} />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.primary }}>
+                    {t('openMapsBtn')} · {activeStore.name}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
 
               {selectedProduct.weightGrams ? (
                 <View style={styles.detailWeightPill}>
@@ -428,11 +559,6 @@ export default function EmentaScreen() {
                         {group.options.map((opt, optIdx) => (
                           <View key={opt.id || `${opt.name}-${optIdx}`} style={styles.optionChip}>
                             <Text style={styles.optionChipText}>{getLocalizedName(opt)}</Text>
-                            {opt.price && opt.price > 0 ? (
-                              <Text style={styles.optionChipPrice}>
-                                +{Number(opt.price).toFixed(2).replace('.', ',')} €
-                              </Text>
-                            ) : null}
                           </View>
                         ))}
                       </View>
@@ -548,20 +674,6 @@ const styles = StyleSheet.create({
   catChipTextActive: {
     color: Colors.primary,
     fontWeight: '800',
-  },
-  rulesNote: {
-    backgroundColor: Colors.primarySurface,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderRadius: 14,
-    padding: 12,
-    marginBottom: 14,
-    gap: 4,
-  },
-  rulesNoteText: {
-    color: Colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600',
   },
   productsList: {
     gap: 12,
@@ -737,10 +849,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: Colors.text,
-  },
-  optionChipPrice: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: Colors.primary,
   },
 });

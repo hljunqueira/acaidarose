@@ -1,8 +1,27 @@
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 
-const JWT_SECRET = process.env.JWT_LOYALTY_SECRET || 'rose_loyalty_jwt_secret_dev_key_2026';
-const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'rose_loyalty_refresh_secret_dev_key_2026';
+function getJwtSecret(): string {
+  const secret = process.env.JWT_LOYALTY_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('JWT_LOYALTY_SECRET não está configurado em produção.');
+    }
+    return 'rose_loyalty_jwt_secret_dev_key_2026';
+  }
+  return secret;
+}
+
+function getRefreshSecret(): string {
+  const secret = process.env.JWT_REFRESH_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('JWT_REFRESH_SECRET não está configurado em produção.');
+    }
+    return 'rose_loyalty_refresh_secret_dev_key_2026';
+  }
+  return secret;
+}
 
 export interface LoyaltyTokenPayload {
   customerId: string;
@@ -42,7 +61,7 @@ export const loyaltyAuth = {
     ).toString('base64url');
 
     const signature = crypto
-      .createHmac('sha256', JWT_SECRET)
+      .createHmac('sha256', getJwtSecret())
       .update(`${header}.${payload}`)
       .digest('base64url');
 
@@ -53,7 +72,7 @@ export const loyaltyAuth = {
     const random = crypto.randomBytes(32).toString('hex');
     const exp = Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60; // 30 dias
     const data = `${customerId}:${exp}:${random}`;
-    const sig = crypto.createHmac('sha256', REFRESH_SECRET).update(data).digest('hex');
+    const sig = crypto.createHmac('sha256', getRefreshSecret()).update(data).digest('hex');
     return Buffer.from(`${data}:${sig}`).toString('base64url');
   },
 
@@ -71,7 +90,7 @@ export const loyaltyAuth = {
       if (!customerId || !expStr || !random || !sig) return null;
 
       const data = `${customerId}:${expStr}:${random}`;
-      const expectedSig = crypto.createHmac('sha256', REFRESH_SECRET).update(data).digest('hex');
+      const expectedSig = crypto.createHmac('sha256', getRefreshSecret()).update(data).digest('hex');
 
       const sigBuf = Buffer.from(sig, 'hex');
       const expectedBuf = Buffer.from(expectedSig, 'hex');
@@ -98,11 +117,13 @@ export const loyaltyAuth = {
 
       const [header, payload, signature] = parts;
       const expectedSignature = crypto
-        .createHmac('sha256', JWT_SECRET)
+        .createHmac('sha256', getJwtSecret())
         .update(`${header}.${payload}`)
         .digest('base64url');
 
-      if (signature !== expectedSignature) {
+      const sigBuf = Buffer.from(signature, 'utf8');
+      const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+      if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
         return null;
       }
 

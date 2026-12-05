@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
+import { registerQueryClearHandler } from '@/services/api';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -16,6 +17,10 @@ const queryClient = new QueryClient({
       retry: 1,
     },
   },
+});
+
+registerQueryClearHandler(() => {
+  queryClient.clear();
 });
 
 function extractReferralFromUrl(url: string | null): string | null {
@@ -109,26 +114,6 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="modal/qrcode"
-            options={{ presentation: 'modal', gestureEnabled: true, headerShown: false }}
-          />
-          <Stack.Screen
-            name="modal/voucher"
-            options={{ presentation: 'modal', gestureEnabled: true, headerShown: false }}
-          />
-          <Stack.Screen
-            name="modal/lojas"
-            options={{ presentation: 'modal', gestureEnabled: true, headerShown: false }}
-          />
-          <Stack.Screen
-            name="modal/ementa"
-            options={{ presentation: 'modal', gestureEnabled: true, headerShown: false }}
-          />
-          <Stack.Screen
-            name="modal/editar-perfil"
-            options={{ presentation: 'modal', gestureEnabled: true, headerShown: false }}
-          />
           <Stack.Screen
             name="modal/termos"
             options={{ presentation: 'modal', gestureEnabled: true, headerShown: false }}

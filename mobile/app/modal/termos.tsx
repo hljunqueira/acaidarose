@@ -2,8 +2,10 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useNavigation } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
+import { api } from '@/services/api';
 import { TERMS_CONTENT } from '@/constants/LegalContent';
 import { Colors } from '@/constants/Colors';
 import { ModalHeader } from '@/components/ModalHeader';
@@ -17,6 +19,16 @@ export default function TermosModal() {
   const { language, t } = useLanguage();
   const doc = TERMS_CONTENT[language] || TERMS_CONTENT.PT;
   const fallback = customer ? '/(tabs)/perfil' : '/(auth)/registo';
+
+  const { data: customTerms } = useQuery({
+    queryKey: ['loyalty_settings_terms_modal'],
+    queryFn: async () => {
+      const res = await api.get('/api/loyalty/settings');
+      const txt = res.data?.content?.terms_text;
+      return typeof txt === 'string' && txt.trim() ? txt.trim() : null;
+    },
+    staleTime: 1000 * 60,
+  });
 
   const handleClose = () => {
     try {
@@ -56,14 +68,21 @@ export default function TermosModal() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.lastUpdate}>{doc.lastUpdate}</Text>
-        <Text style={styles.paragraph}>{doc.intro}</Text>
-
-        {doc.sections.map((section) => (
-          <View key={section.title} style={styles.section}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-            <Text style={styles.sectionText}>{section.body}</Text>
+        {customTerms ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionText}>{customTerms}</Text>
           </View>
-        ))}
+        ) : (
+          <>
+            <Text style={styles.paragraph}>{doc.intro}</Text>
+            {doc.sections.map((section) => (
+              <View key={section.title} style={styles.section}>
+                <Text style={styles.sectionTitle}>{section.title}</Text>
+                <Text style={styles.sectionText}>{section.body}</Text>
+              </View>
+            ))}
+          </>
+        )}
 
         <TouchableOpacity style={styles.acceptButton} onPress={handleClose} activeOpacity={0.85}>
           <CheckCircle2 size={18} color={Colors.textInverse} />

@@ -18,7 +18,26 @@ import { useStores } from '@/hooks/useStores';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getStoreOpenStatus } from '@/utils/storeHours';
-import { Check, MapPin, Navigation, Phone, Clock } from 'lucide-react-native';
+import { getActiveVacationNotice } from '@/utils/storeVacation';
+import { Check, MapPin, Navigation, Phone, Clock, MessageCircle, Instagram, ChevronDown, ChevronUp } from 'lucide-react-native';
+
+const DAY_KEYS: Array<{ key: string; label: string }> = [
+  { key: 'seg', label: 'Seg' },
+  { key: 'ter', label: 'Ter' },
+  { key: 'qua', label: 'Qua' },
+  { key: 'qui', label: 'Qui' },
+  { key: 'sex', label: 'Sex' },
+  { key: 'sab', label: 'Sáb' },
+  { key: 'dom', label: 'Dom' },
+];
+
+function formatWhatsAppUrl(phone?: string | null): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return null;
+  const full = digits.length === 9 ? `351${digits}` : digits;
+  return `https://wa.me/${full}`;
+}
 
 export default function LojasScreen() {
   const router = useRouter();
@@ -33,12 +52,15 @@ export default function LojasScreen() {
     activeStoreId,
     nearestStore,
     distanceByStoreId,
+    isDetectingGps,
+    detectNearestByGps,
     isLoading,
     isError,
     refetch,
   } = useStores();
 
   const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [expandedHoursId, setExpandedHoursId] = useState<string | null>(null);
 
   const handleManualRefresh = async () => {
     setManualRefreshing(true);
@@ -64,6 +86,32 @@ export default function LojasScreen() {
   return (
     <View style={styles.container}>
       <SubPageHeader title={t('chooseStoreTitle')} backTo={targetRoute} />
+
+      <TouchableOpacity
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 8,
+          marginHorizontal: 16,
+          marginTop: 10,
+          marginBottom: 4,
+          paddingVertical: 11,
+          paddingHorizontal: 14,
+          borderRadius: 12,
+          backgroundColor: Colors.primarySoft,
+          borderWidth: 1,
+          borderColor: Colors.border,
+        }}
+        onPress={() => detectNearestByGps()}
+        disabled={isDetectingGps}
+        activeOpacity={0.75}
+      >
+        <Navigation size={16} color={Colors.primary} />
+        <Text style={{ fontSize: 13, fontWeight: '700', color: Colors.primary }}>
+          {isDetectingGps ? '...' : t('nearestBadge')}
+        </Text>
+      </TouchableOpacity>
 
       {isLoading ? (
         <View style={styles.skeletonWrap}>
@@ -102,7 +150,14 @@ export default function LojasScreen() {
             const isNearest = nearestStore?.id === item.id;
             const distKm = distanceByStoreId[item.id];
             const openStatus = getStoreOpenStatus(item.openingHours);
+            const vacation = getActiveVacationNotice(item.openingHours);
             const fullAddress = [item.address, item.city].filter(Boolean).join(', ');
+            const waUrl = formatWhatsAppUrl(item.phone);
+            const hasWeeklyHours =
+              item.openingHours &&
+              typeof item.openingHours === 'object' &&
+              DAY_KEYS.some((d) => Boolean((item.openingHours as any)[d.key]));
+            const isHoursExpanded = expandedHoursId === item.id;
 
             return (
               <TouchableOpacity
@@ -167,7 +222,99 @@ export default function LojasScreen() {
                     </View>
                   ) : null}
 
+                  {vacation ? (
+                    <View
+                      style={{
+                        backgroundColor: Colors.goldLight,
+                        borderRadius: 10,
+                        paddingHorizontal: 10,
+                        paddingVertical: 7,
+                        marginTop: 6,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.goldDark }}>
+                        {vacation.message}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {item.aboutText ? (
+                    <Text
+                      style={{ fontSize: 12, color: Colors.textSecondary, marginTop: 4, lineHeight: 17 }}
+                      numberOfLines={2}
+                    >
+                      {item.aboutText}
+                    </Text>
+                  ) : null}
+
+                  {hasWeeklyHours ? (
+                    <View style={{ marginTop: 6 }}>
+                      <TouchableOpacity
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          setExpandedHoursId(isHoursExpanded ? null : item.id);
+                        }}
+                        activeOpacity={0.7}
+                      >
+                        <Clock size={12} color={Colors.primary} />
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.primary }}>
+                          {isHoursExpanded ? t('hideWeeklyHours') : t('weeklyHoursTitle')}
+                        </Text>
+                        {isHoursExpanded ? (
+                          <ChevronUp size={13} color={Colors.primary} />
+                        ) : (
+                          <ChevronDown size={13} color={Colors.primary} />
+                        )}
+                      </TouchableOpacity>
+                      {isHoursExpanded ? (
+                        <View
+                          style={{
+                            marginTop: 6,
+                            backgroundColor: Colors.primarySurface,
+                            borderRadius: 10,
+                            padding: 8,
+                            gap: 3,
+                          }}
+                        >
+                          {DAY_KEYS.map((d) => {
+                            const sched = (item.openingHours as any)?.[d.key];
+                            if (!sched) return null;
+                            return (
+                              <View
+                                key={d.key}
+                                style={{ flexDirection: 'row', justifyContent: 'space-between' }}
+                              >
+                                <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.text }}>
+                                  {d.label}
+                                </Text>
+                                <Text style={{ fontSize: 11, color: Colors.textSecondary }}>
+                                  {sched.closed
+                                    ? t('storeClosedNow')
+                                    : `${sched.open || '--:--'} – ${sched.close || '--:--'}`}
+                                </Text>
+                              </View>
+                            );
+                          })}
+                        </View>
+                      ) : null}
+                    </View>
+                  ) : null}
+
                   <View style={styles.storeActionsRow}>
+                    {waUrl ? (
+                      <TouchableOpacity
+                        style={styles.miniAction}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          Linking.openURL(waUrl).catch(() => {});
+                        }}
+                      >
+                        <MessageCircle size={12} color={Colors.primary} />
+                        <Text style={styles.miniActionText}>{t('whatsappBtn')}</Text>
+                      </TouchableOpacity>
+                    ) : null}
+
                     {item.phone ? (
                       <TouchableOpacity
                         style={styles.miniAction}
@@ -178,6 +325,19 @@ export default function LojasScreen() {
                       >
                         <Phone size={12} color={Colors.primary} />
                         <Text style={styles.miniActionText}>{item.phone}</Text>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    {item.instagramUrl ? (
+                      <TouchableOpacity
+                        style={styles.miniAction}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          Linking.openURL(item.instagramUrl!).catch(() => {});
+                        }}
+                      >
+                        <Instagram size={12} color={Colors.primary} />
+                        <Text style={styles.miniActionText}>{t('instagramBtn')}</Text>
                       </TouchableOpacity>
                     ) : null}
 

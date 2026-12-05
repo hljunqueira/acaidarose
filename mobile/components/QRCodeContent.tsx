@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors } from '@/constants/Colors';
 import { Typography } from '@/constants/Typography';
@@ -54,7 +54,11 @@ export function QRCodeContent({ onClose, topInset, bottomInset }: QRCodeContentP
         ScreenCaptureMod?.allowScreenCaptureAsync?.()?.catch?.(() => {});
       } catch {}
       try {
-        BrightnessMod?.setBrightnessAsync?.(originalBrightness)?.catch?.(() => {});
+        if (Platform.OS === 'android' && typeof BrightnessMod?.restoreSystemBrightnessAsync === 'function') {
+          BrightnessMod.restoreSystemBrightnessAsync().catch(() => {});
+        } else {
+          BrightnessMod?.setBrightnessAsync?.(originalBrightness)?.catch?.(() => {});
+        }
       } catch {}
     };
   }, []);

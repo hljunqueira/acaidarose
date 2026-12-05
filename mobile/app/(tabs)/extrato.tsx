@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, SectionList, TouchableOpacity, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, SectionList, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Calendar, ShieldCheck } from 'lucide-react-native';
 import { Colors } from '@/constants/Colors';
@@ -31,6 +31,9 @@ export default function ExtratoScreen() {
   const { activeStore } = useStores();
   const {
     transactions,
+    hasMoreTransactions,
+    isLoadingMoreTransactions,
+    loadMoreTransactions,
     isLoadingTransactions,
     isRefetchingTransactions,
     isErrorTransactions,
@@ -38,6 +41,7 @@ export default function ExtratoScreen() {
   } = useLoyalty();
   const [filter, setFilter] = useState<FilterType>('ALL');
   const [period, setPeriod] = useState<PeriodFilter>('ALL');
+  const [storeFilter, setStoreFilter] = useState<string>('ALL');
   const [manualRefreshing, setManualRefreshing] = useState(false);
 
   const handleManualRefresh = async () => {
@@ -49,21 +53,43 @@ export default function ExtratoScreen() {
     }
   };
 
+  const availableStores = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const tx of transactions) {
+      if (tx.tenant_id) {
+        const label = tx.tenant_city || tx.tenant_name || 'Loja';
+        if (!map.has(tx.tenant_id)) map.set(tx.tenant_id, label);
+      }
+    }
+    return Array.from(map.entries()).map(([id, label]) => ({ id, label }));
+  }, [transactions]);
+
   const periodTransactions = useMemo(() => {
-    if (period === 'ALL') return transactions;
+    let list = transactions;
+    if (storeFilter !== 'ALL') {
+      list = list.filter((tx) => tx.tenant_id === storeFilter);
+    }
+    if (period === 'ALL') return list;
     const days = period === '30D' ? 30 : 90;
     const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
-    return transactions.filter((tx) => new Date(tx.created_at).getTime() >= cutoff);
-  }, [transactions, period]);
+    return list.filter((tx) => new Date(tx.created_at).getTime() >= cutoff);
+  }, [transactions, period, storeFilter]);
 
   const counts = useMemo(() => {
     let credits = 0;
     let debits = 0;
+    let earnedPts = 0;
+    let spentPts = 0;
     for (const tx of periodTransactions) {
-      if (tx.type === 'CREDIT') credits++;
-      else debits++;
+      if (tx.type === 'CREDIT') {
+        credits++;
+        earnedPts += Math.abs(Number(tx.points) || 0);
+      } else {
+        debits++;
+        spentPts += Math.abs(Number(tx.points) || 0);
+      }
     }
-    return { all: periodTransactions.length, credits, debits };
+    return { all: periodTransactions.length, credits, debits, earnedPts, spentPts };
   }, [periodTransactions]);
 
   const filtered = useMemo(() => {
@@ -166,6 +192,87 @@ export default function ExtratoScreen() {
             );
           })}
         </View>
+
+        {availableStores.length > 1 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, marginTop: 8 }}
+          >
+            <TouchableOpacity
+              style={[styles.periodChip, storeFilter === 'ALL' && styles.periodChipActive]}
+              onPress={() => setStoreFilter('ALL')}
+              activeOpacity={0.75}
+            >
+              <Text
+                style={[
+                  styles.periodChipText,
+                  storeFilter === 'ALL' && styles.periodChipTextActive,
+                ]}
+              >
+                {t('allStoresFilter')}
+              </Text>
+            </TouchableOpacity>
+            {availableStores.map((st) => {
+              const active = storeFilter === st.id;
+              return (
+                <TouchableOpacity
+                  key={st.id}
+                  style={[styles.periodChip, active && styles.periodChipActive]}
+                  onPress={() => setStoreFilter(st.id)}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.periodChipText, active && styles.periodChipTextActive]}>
+                    {st.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        {periodTransactions.length > 0 ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: 10,
+              marginTop: 10,
+            }}
+          >
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: Colors.successLight,
+                borderRadius: 12,
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.success }}>
+                {t('periodEarnedLabel')}
+              </Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.success }}>
+                +{counts.earnedPts} pts
+              </Text>
+            </View>
+            <View
+              style={{
+                flex: 1,
+                backgroundColor: Colors.primarySoft,
+                borderRadius: 12,
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+              }}
+            >
+              <Text style={{ fontSize: 11, fontWeight: '700', color: Colors.primary }}>
+                {t('periodSpentLabel')}
+              </Text>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: Colors.primary }}>
+                -{counts.spentPts} pts
+              </Text>
+            </View>
+          </View>
+        ) : null}
       </View>
 
       {isLoadingTransactions ? (
@@ -215,18 +322,46 @@ export default function ExtratoScreen() {
           )}
           renderItem={({ item }) => <TransactionItem transaction={item} />}
           ListFooterComponent={
-            filtered.length > 0 ? (
-              <View style={styles.validityCard}>
-                <View style={styles.validityIcon}>
-                  <ShieldCheck size={18} color={Colors.goldDark} />
+            <View style={{ gap: 12 }}>
+              {hasMoreTransactions ? (
+                <TouchableOpacity
+                  style={{
+                    marginTop: 8,
+                    paddingVertical: 12,
+                    borderRadius: 14,
+                    backgroundColor: Colors.primarySoft,
+                    borderWidth: 1,
+                    borderColor: Colors.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  onPress={loadMoreTransactions}
+                  disabled={isLoadingMoreTransactions}
+                  activeOpacity={0.8}
+                >
+                  {isLoadingMoreTransactions ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: Colors.primary }}>
+                      {t('loadMoreBtn')}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
+
+              {filtered.length > 0 ? (
+                <View style={styles.validityCard}>
+                  <View style={styles.validityIcon}>
+                    <ShieldCheck size={18} color={Colors.goldDark} />
+                  </View>
+                  <Text style={styles.validityText}>
+                    {t('pointsValidityNote', {
+                      store: activeStore ? getStoreShortLabel(activeStore) : 'Açaí da Rose',
+                    })}
+                  </Text>
                 </View>
-                <Text style={styles.validityText}>
-                  {t('pointsValidityNote', {
-                    store: activeStore ? getStoreShortLabel(activeStore) : 'Açaí da Rose',
-                  })}
-                </Text>
-              </View>
-            ) : undefined
+              ) : null}
+            </View>
           }
           ListEmptyComponent={
             <EmptyState

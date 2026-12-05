@@ -26,6 +26,7 @@ import {
 } from 'lucide-react-native';
 import { Colors } from '@/constants/Colors';
 import { SubPageHeader } from '@/components/SubPageHeader';
+import { AvatarActionSheet } from '@/components/AvatarActionSheet';
 import { useAuth } from '@/hooks/useAuth';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useLanguage } from '@/hooks/useLanguage';
@@ -114,42 +115,27 @@ export default function EditProfileModal() {
     }
   };
 
+  const [avatarSheetVisible, setAvatarSheetVisible] = useState(false);
+
+  const handleRemoveAvatar = async () => {
+    try {
+      setUploadingAvatar(true);
+      await removeAvatar();
+      haptics.light();
+    } catch (err: any) {
+      setErrorMsg(err.response?.data?.error || 'Não foi possível remover a foto.');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
   const handleAvatarPress = () => {
     if (uploadingAvatar) return;
     if (Platform.OS === 'web') {
       processAvatarPick('library');
       return;
     }
-
-    const buttons: Array<{
-      text: string;
-      style?: 'default' | 'cancel' | 'destructive';
-      onPress?: () => void;
-    }> = [
-        { text: 'Escolher da Galeria', onPress: () => processAvatarPick('library') },
-        { text: 'Tirar Foto', onPress: () => processAvatarPick('camera') },
-      ];
-
-    if (avatarUri) {
-      buttons.push({
-        text: 'Remover Foto',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            setUploadingAvatar(true);
-            await removeAvatar();
-            haptics.light();
-          } catch (err: any) {
-            setErrorMsg(err.response?.data?.error || 'Não foi possível remover a foto.');
-          } finally {
-            setUploadingAvatar(false);
-          }
-        },
-      });
-    }
-
-    buttons.push({ text: 'Cancelar', style: 'cancel' });
-    Alert.alert('Foto de Perfil', 'Seleciona como queres atualizar a tua foto:', buttons);
+    setAvatarSheetVisible(true);
   };
 
   const handleSave = async () => {
@@ -229,7 +215,7 @@ export default function EditProfileModal() {
       <SubPageHeader title={t('editProfileBtn')} backTo="/(tabs)/perfil" />
 
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={{ flex: 1 }}
       >
         <ScrollView
@@ -397,6 +383,15 @@ export default function EditProfileModal() {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <AvatarActionSheet
+        visible={avatarSheetVisible}
+        hasAvatar={Boolean(avatarUri)}
+        onClose={() => setAvatarSheetVisible(false)}
+        onPickLibrary={() => processAvatarPick('library')}
+        onTakePhoto={() => processAvatarPick('camera')}
+        onRemove={handleRemoveAvatar}
+      />
     </View>
   );
 }

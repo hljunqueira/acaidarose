@@ -10,13 +10,16 @@ import {
   Switch,
   ActivityIndicator,
   Platform,
+  RefreshControl,
+  Linking,
 } from 'react-native';
+import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Colors } from '@/constants/Colors';
 import { Typography } from '@/constants/Typography';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth, registerDevicePushToken } from '@/hooks/useAuth';
 import { useLoyalty } from '@/hooks/useLoyalty';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useStores, getStoreShortLabel } from '@/hooks/useStores';
@@ -24,6 +27,7 @@ import { useHaptics } from '@/hooks/useHaptics';
 import { api, resolveMediaUrl } from '@/services/api';
 import { pickAvatarFromLibrary, takeAvatarPhoto } from '@/utils/avatarPicker';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { AvatarActionSheet } from '@/components/AvatarActionSheet';
 import { useRouter } from 'expo-router';
 import {
   Share2,
@@ -33,6 +37,9 @@ import {
   Trash2,
   MapPin,
   Fingerprint,
+  Bell,
+  MessageCircle,
+  Cake,
   Pencil,
   ChevronRight,
   ChevronDown,
@@ -61,6 +68,7 @@ export default function ProfileScreen() {
     deleteAccount,
     uploadAvatar,
     removeAvatar,
+    refreshProfile,
     biometricEnabled,
     setBiometricEnabled,
   } = useAuth();
@@ -69,21 +77,76 @@ export default function ProfileScreen() {
   const { activeStore } = useStores();
 
   const [biometricSupported, setBiometricSupported] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [avatarSheetVisible, setAvatarSheetVisible] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
 
-  const { data: contentConfig } = useQuery({
+  const { data: settingsData } = useQuery({
     queryKey: ['loyalty_settings_content'],
     queryFn: async () => {
       const res = await api.get('/api/loyalty/settings');
-      return res.data?.content as {
-        faq?: Array<{ id: string; question: string; answer: string }>;
-        terms_text?: string;
-        privacy_text?: string;
-      } | undefined;
+      return res.data as {
+        content?: {
+          faq?: Array<{ id: string; question: string; answer: string }>;
+          terms_text?: string;
+          privacy_text?: string;
+        };
+        birthday?: { enabled?: boolean; bonus_points?: number };
+      };
     },
     staleTime: 1000 * 60,
   });
+
+  const contentConfig = settingsData?.content;
+  const showBirthdayPrompt = Boolean(
+    settingsData?.birthday?.enabled && customer && !customer.birth_date
+  );
+  const birthdayBonusPts = settingsData?.birthday?.bonus_points ?? 20;
+  const appVersion = Constants.expoConfig?.version || '1.0.0';
+
+  const handleManualRefresh = async () => {
+    setManualRefreshing(true);
+    try {
+      await refreshProfile();
+    } finally {
+      setManualRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    import('expo-notifications')
+      .then((Notifications) => Notifications.getPermissionsAsync())
+      .then((res) => setPushEnabled(res.status === 'granted'))
+      .catch(() => {});
+  }, []);
+
+  const handleTogglePush = async (nextVal: boolean) => {
+    if (Platform.OS === 'web') return;
+    if (nextVal) {
+      const granted = await registerDevicePushToken();
+      if (granted) {
+        setPushEnabled(true);
+      } else {
+        Linking.openSettings().catch(() => {});
+      }
+    } else {
+      Linking.openSettings().catch(() => {});
+    }
+  };
+
+  const handleContactStore = () => {
+    const rawPhone = activeStore?.phone?.trim();
+    if (!rawPhone) return;
+    const digits = rawPhone.replace(/\D/g, '');
+    const waDigits = digits.length === 9 ? `351${digits}` : digits;
+    const waUrl = `https://wa.me/${waDigits}`;
+    Linking.openURL(waUrl).catch(() => {
+      Linking.openURL(`tel:${rawPhone}`).catch(() => {});
+    });
+  };
 
   const dynamicFaq =
     Array.isArray(contentConfig?.faq) && contentConfig.faq.length > 0
@@ -152,27 +215,7 @@ export default function ProfileScreen() {
       return;
     }
 
-    const buttons: Array<{ text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void }> = [
-      {
-        text: 'Escolher da Galeria',
-        onPress: () => processAvatarPick('library'),
-      },
-      {
-        text: 'Tirar Foto',
-        onPress: () => processAvatarPick('camera'),
-      },
-    ];
-
-    if (avatarUri) {
-      buttons.push({
-        text: 'Remover Foto',
-        style: 'destructive',
-        onPress: handleRemoveAvatar,
-      });
-    }
-
-    buttons.push({ text: 'Cancelar', style: 'cancel' });
-    Alert.alert('Foto de Perfil', 'Seleciona como queres atualizar a tua foto:', buttons);
+    setAvatarSheetVisible(true);
   };
 
   const handleShareReferral = async () => {
@@ -244,7 +287,17 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={manualRefreshing}
+            onRefresh={handleManualRefresh}
+            tintColor={Colors.primary}
+          />
+        }
+      >
         {/* Hero Card de Identidade Centrado */}
         <View style={styles.heroCard}>
           <TouchableOpacity
@@ -400,6 +453,77 @@ export default function ProfileScreen() {
               </View>
             </>
           )}
+
+          {Platform.OS !== 'web' && (
+            <>
+              <View style={styles.divider} />
+              <View style={styles.rowButton}>
+                <View style={styles.rowLeft}>
+                  <View style={styles.rowIconCircle}>
+                    <Bell size={18} color={Colors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle}>{t('pushNotificationsTitle')}</Text>
+                    <Text style={styles.rowSubtitle}>{t('pushNotificationsSub')}</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={pushEnabled}
+                  onValueChange={handleTogglePush}
+                  trackColor={{ false: Colors.border, true: Colors.primary }}
+                  thumbColor={Colors.card}
+                />
+              </View>
+            </>
+          )}
+
+          {activeStore?.phone ? (
+            <>
+              <View style={styles.divider} />
+              <TouchableOpacity
+                style={styles.rowButton}
+                onPress={handleContactStore}
+                activeOpacity={0.7}
+              >
+                <View style={styles.rowLeft}>
+                  <View style={[styles.rowIconCircle, { backgroundColor: Colors.successLight }]}>
+                    <MessageCircle size={18} color={Colors.success} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle}>{t('supportTitle')}</Text>
+                    <Text style={styles.rowSubtitle}>
+                      {getStoreShortLabel(activeStore)} · {activeStore.phone}
+                    </Text>
+                  </View>
+                </View>
+                <ChevronRight size={18} color={Colors.textMuted} />
+              </TouchableOpacity>
+            </>
+          ) : null}
+
+          {showBirthdayPrompt ? (
+            <>
+              <View style={styles.divider} />
+              <TouchableOpacity
+                style={styles.rowButton}
+                onPress={() => router.navigate('/(tabs)/editar-perfil')}
+                activeOpacity={0.7}
+              >
+                <View style={styles.rowLeft}>
+                  <View style={[styles.rowIconCircle, { backgroundColor: Colors.goldLight }]}>
+                    <Cake size={18} color={Colors.goldDark} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle}>{t('birthdayPromptTitle')}</Text>
+                    <Text style={styles.rowSubtitle}>
+                      {t('birthdayPromptSub', { pts: birthdayBonusPts })}
+                    </Text>
+                  </View>
+                </View>
+                <ChevronRight size={18} color={Colors.textMuted} />
+              </TouchableOpacity>
+            </>
+          ) : null}
         </View>
 
         {/* Convidar Amigos (visível apenas se ativo no Admin) */}
@@ -550,7 +674,28 @@ export default function ProfileScreen() {
           <LogOut size={18} color={Colors.text} />
           <Text style={styles.logoutText}>{t('logoutBtn')}</Text>
         </TouchableOpacity>
+
+        <Text
+          style={{
+            textAlign: 'center',
+            fontSize: 11,
+            color: Colors.textMuted,
+            marginTop: 16,
+            fontWeight: '600',
+          }}
+        >
+          Açaí da Rose Cashback · {t('appVersionLabel', { v: appVersion })}
+        </Text>
       </ScrollView>
+
+      <AvatarActionSheet
+        visible={avatarSheetVisible}
+        hasAvatar={Boolean(avatarUri)}
+        onClose={() => setAvatarSheetVisible(false)}
+        onPickLibrary={() => processAvatarPick('library')}
+        onTakePhoto={() => processAvatarPick('camera')}
+        onRemove={handleRemoveAvatar}
+      />
     </View>
   );
 }

@@ -8,13 +8,6 @@ import { checkRateLimit } from '@/lib/services/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
-function maskEmail(email: string): string {
-  const [local, domain] = email.split('@');
-  if (!local || !domain) return '***';
-  const visible = local.slice(0, Math.min(2, local.length));
-  return `${visible}***@${domain}`;
-}
-
 export async function POST(request: NextRequest) {
   const rl = checkRateLimit(request, 'loyalty_forgot_password', 5, 15 * 60 * 1000);
   if (!rl.allowed) {
@@ -52,7 +45,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: true,
-          hasEmail: false,
           message:
             'Se a tua conta tiver um email associado, receberás um código de 6 dígitos em instantes.',
         },
@@ -94,9 +86,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        hasEmail: true,
-        maskedEmail: maskEmail(customer.email),
-        message: `Código de 6 dígitos enviado para ${maskEmail(customer.email)}.`,
+        message:
+          'Se a tua conta tiver um email associado, receberás um código de 6 dígitos em instantes.',
       },
       { status: 200 }
     );

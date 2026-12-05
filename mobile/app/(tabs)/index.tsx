@@ -14,10 +14,11 @@ import {
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useLoyalty, CampaignItem } from '@/hooks/useLoyalty';
 import { useLanguage } from '@/hooks/useLanguage';
-import { resolveMediaUrl } from '@/services/api';
+import { api, resolveMediaUrl } from '@/services/api';
 import { Colors } from '@/constants/Colors';
 import { PointsCard } from '@/components/PointsCard';
 import { CampaignCard } from '@/components/CampaignCard';
@@ -30,6 +31,8 @@ import {
   ArrowRight,
   Clock,
   UserPlus,
+  Cake,
+  Info,
 } from 'lucide-react-native';
 
 function formatRemainingShort(expiresAt: string): string {
@@ -55,7 +58,6 @@ export default function HomeScreen() {
     balance,
     transactions,
     activeVouchers,
-    notifications,
     isLoadingRewards,
     isLoadingTransactions,
     isRefetchingRewards,
@@ -64,11 +66,21 @@ export default function HomeScreen() {
     refetchRewards,
     refetchVouchers,
     refetchTransactions,
-    refetchNotifications,
   } = useLoyalty();
 
+  const { data: loyaltySettings } = useQuery({
+    queryKey: ['loyalty_settings_public'],
+    queryFn: async () => {
+      const res = await api.get('/api/loyalty/settings');
+      return res.data as {
+        points_rate?: { points_per_euro?: number };
+        birthday?: { enabled?: boolean; bonus_points?: number };
+      };
+    },
+    staleTime: 1000 * 60 * 5,
+  });
+
   const [manualRefreshing, setManualRefreshing] = useState(false);
-  const [dismissedNotificationIds, setDismissedNotificationIds] = useState<string[]>([]);
   const [selectedCampaign, setSelectedCampaign] = useState<CampaignItem | null>(null);
 
   const handleRefresh = async () => {
@@ -78,17 +90,18 @@ export default function HomeScreen() {
         refetchRewards(),
         refetchVouchers(),
         refetchTransactions(),
-        refetchNotifications(),
       ]);
     } finally {
       setManualRefreshing(false);
     }
   };
 
-  const latestNotification = useMemo(
-    () => notifications.find((n) => !dismissedNotificationIds.includes(n.id)) || null,
-    [notifications, dismissedNotificationIds]
+  const pointsPerEuro = loyaltySettings?.points_rate?.points_per_euro ?? 1;
+  const showBirthdayPrompt = Boolean(
+    loyaltySettings?.birthday?.enabled && customer && !customer.birth_date
   );
+  const birthdayBonusPts = loyaltySettings?.birthday?.bonus_points ?? 20;
+  const showHowItWorks = !isLoadingTransactions && balance === 0 && transactions.length === 0;
 
   // Prioriza prémios já desbloqueados; se ainda não houver nenhum, mostra progresso para o mais próximo
   const { nextReward, unlockedRewardsCount } = useMemo(() => {
@@ -414,34 +427,72 @@ export default function HomeScreen() {
           <CampaignCard campaign={campaign} />
         ) : null}
 
-        {/* 3.5 Aviso / Notificação mais recente enviada pela Franqueadora */}
-        {latestNotification ? (
-          <View style={styles.announcementCard}>
-            {resolveMediaUrl(latestNotification.image_url) ? (
-              <Image
-                source={{ uri: resolveMediaUrl(latestNotification.image_url)! }}
-                style={styles.announcementImage}
-                contentFit="cover"
-                transition={180}
-              />
-            ) : null}
-            <View style={styles.announcementContentRow}>
-              <View style={styles.announcementBody}>
-                <Text style={styles.announcementTitle}>{latestNotification.title}</Text>
-                <Text style={styles.announcementText}>{latestNotification.body}</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() =>
-                  setDismissedNotificationIds((prev) => [...prev, latestNotification.id])
-                }
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                style={styles.announcementClose}
-                accessibilityLabel="Fechar aviso"
-              >
-                <Text style={styles.announcementCloseText}>✕</Text>
-              </TouchableOpacity>
+        {/* 3.5 Guia rápido para novos clientes (0 pontos) */}
+        {showHowItWorks ? (
+          <View
+            style={{
+              backgroundColor: Colors.card,
+              borderRadius: 18,
+              borderWidth: 1,
+              borderColor: Colors.border,
+              padding: 16,
+              marginBottom: 14,
+              gap: 10,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Info size={16} color={Colors.primary} />
+              <Text style={{ fontSize: 14, fontWeight: '800', color: Colors.text }}>
+                {t('howItWorksTitle')}
+              </Text>
             </View>
+            {[
+              t('howItWorksStep1'),
+              t('howItWorksStep2', { rate: pointsPerEuro }),
+              t('howItWorksStep3'),
+            ].map((stepText, idx) => (
+              <View key={idx} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+                <View
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: 10,
+                    backgroundColor: Colors.primarySoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginTop: 1,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: Colors.primary }}>
+                    {idx + 1}
+                  </Text>
+                </View>
+                <Text style={{ flex: 1, fontSize: 13, color: Colors.textSecondary, lineHeight: 19 }}>
+                  {stepText}
+                </Text>
+              </View>
+            ))}
           </View>
+        ) : null}
+
+        {/* 3.6 Lembrete discreto de Bónus de Aniversário */}
+        {showBirthdayPrompt ? (
+          <TouchableOpacity
+            style={styles.referralBanner}
+            onPress={() => router.navigate('/(tabs)/editar-perfil')}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.referralBannerIcon, { backgroundColor: Colors.goldLight }]}>
+              <Cake size={20} color={Colors.goldDark} />
+            </View>
+            <View style={styles.referralBannerBody}>
+              <Text style={styles.referralBannerTitle}>{t('birthdayPromptTitle')}</Text>
+              <Text style={styles.referralBannerSub} numberOfLines={2}>
+                {t('birthdayPromptSub', { pts: birthdayBonusPts })}
+              </Text>
+            </View>
+            <ArrowRight size={18} color={Colors.primary} />
+          </TouchableOpacity>
         ) : null}
 
         {/* 4. Banner Convidar Amigos (controlado pelo Admin via loyalty_settings) */}
@@ -675,7 +726,12 @@ export default function HomeScreen() {
         onRequestClose={() => setSelectedCampaign(null)}
       >
         <View style={styles.campaignModalBackdrop}>
-          <View style={styles.campaignModalSheet}>
+          <View
+            style={[
+              styles.campaignModalSheet,
+              { paddingBottom: Math.max(insets.bottom, 16) },
+            ]}
+          >
             <View style={styles.campaignModalTopBar}>
               <TouchableOpacity
                 onPress={() => setSelectedCampaign(null)}

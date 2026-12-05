@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,8 @@ import {
   ScrollView,
   TouchableOpacity,
   Share,
+  Linking,
+  RefreshControl,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -14,6 +16,7 @@ import {
   Share2,
   CheckCircle2,
   Info,
+  MessageCircle,
 } from 'lucide-react-native';
 import { Colors } from '@/constants/Colors';
 import { SubPageHeader } from '@/components/SubPageHeader';
@@ -32,27 +35,37 @@ export default function ConvidarAmigosScreen() {
   const { referralConfig } = useLoyalty();
   const { activeStore } = useStores();
   const [referralsCount, setReferralsCount] = useState<number>(0);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadReferrals = useCallback(async () => {
+    try {
+      const res = await api.get('/api/loyalty/profile');
+      const count =
+        res.data?.customer?.referrals_count ??
+        res.data?.stats?.referrals_count ??
+        customer?.referrals_count;
+      if (typeof count === 'number') {
+        setReferralsCount(count);
+      }
+    } catch {}
+  }, [customer?.referrals_count]);
 
   useEffect(() => {
     if (!referralConfig.enabled) {
       router.navigate('/(tabs)');
       return;
     }
+    loadReferrals();
+  }, [referralConfig.enabled, router, loadReferrals]);
 
-    let mounted = true;
-    api
-      .get('/api/loyalty/profile')
-      .then((res) => {
-        if (mounted && typeof res.data?.stats?.referrals_count === 'number') {
-          setReferralsCount(res.data.stats.referrals_count);
-        }
-      })
-      .catch(() => {});
-
-    return () => {
-      mounted = false;
-    };
-  }, [referralConfig.enabled, router]);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await loadReferrals();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   if (!referralConfig.enabled) {
     return null;
@@ -73,6 +86,15 @@ export default function ConvidarAmigosScreen() {
     } catch {}
   };
 
+  const handleShareWhatsApp = async () => {
+    if (!code) return;
+    haptics.light();
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+    Linking.openURL(waUrl).catch(() => {
+      Share.share({ message: shareText }).catch(() => {});
+    });
+  };
+
   return (
     <View style={styles.container}>
       <SubPageHeader
@@ -81,7 +103,17 @@ export default function ConvidarAmigosScreen() {
         backTo="/(tabs)"
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={Colors.primary}
+          />
+        }
+      >
         {/* Hero Card */}
         <View style={styles.heroCard}>
           <View style={styles.bonusPill}>
@@ -111,6 +143,28 @@ export default function ConvidarAmigosScreen() {
             >
               <Share2 size={17} color={Colors.textInverse} />
               <Text style={styles.sharePrimaryText}>{t('inviteShareCodeBtn')}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{
+                marginTop: 8,
+                height: 46,
+                borderRadius: 14,
+                backgroundColor: Colors.successLight,
+                borderWidth: 1,
+                borderColor: 'rgba(4, 120, 87, 0.25)',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 8,
+              }}
+              onPress={handleShareWhatsApp}
+              activeOpacity={0.85}
+            >
+              <MessageCircle size={17} color={Colors.success} />
+              <Text style={{ fontSize: 14, fontWeight: '800', color: Colors.success }}>
+                {t('shareWhatsAppBtn')}
+              </Text>
             </TouchableOpacity>
           </View>
         ) : null}

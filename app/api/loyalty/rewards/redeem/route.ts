@@ -18,6 +18,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const customer = await loyaltyRepository.findCustomerById(payload.customerId);
+    if (!customer || customer.status !== 'ACTIVE') {
+      return NextResponse.json(
+        { error: 'Conta inativa ou não encontrada.' },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json();
     const { reward_id, tenant_id } = body;
 
