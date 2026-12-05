@@ -11,7 +11,8 @@ export async function pickAvatarFromLibrary(): Promise<PickedAvatar | null> {
   try {
     const ImagePicker = await import('expo-image-picker');
 
-    if (Platform.OS !== 'web') {
+    // No Android 13+, launchImageLibraryAsync usa o System Photo Picker sem precisar de READ_MEDIA_IMAGES
+    if (Platform.OS === 'ios') {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
         Alert.alert(
