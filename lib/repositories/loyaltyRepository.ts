@@ -802,6 +802,52 @@ export const loyaltyRepository = {
     return payload;
   },
 
+  async getHowItWorksConfig(): Promise<{
+    enabled: boolean;
+    title: string;
+    steps: string[];
+  }> {
+    try {
+      const res = await query(
+        `SELECT value FROM loyalty_settings WHERE key = 'feature_how_it_works' LIMIT 1`
+      );
+      const val = res.rows[0]?.value;
+      if (val && typeof val === 'object') {
+        const steps = Array.isArray(val.steps)
+          ? val.steps.map((s: any) => String(s || '').trim()).filter(Boolean).slice(0, 5)
+          : [];
+        return {
+          enabled: val.enabled !== false,
+          title: typeof val.title === 'string' ? val.title.trim() : '',
+          steps,
+        };
+      }
+    } catch { }
+    return { enabled: true, title: '', steps: [] };
+  },
+
+  async updateHowItWorksConfig(input: {
+    enabled: boolean;
+    title?: string;
+    steps?: string[];
+  }): Promise<{ enabled: boolean; title: string; steps: string[] }> {
+    const payload = {
+      enabled: Boolean(input.enabled),
+      title: String(input.title || '').trim(),
+      steps: Array.isArray(input.steps)
+        ? input.steps.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 5)
+        : [],
+    };
+    await query(
+      `INSERT INTO loyalty_settings (key, value, description, updated_at)
+       VALUES ('feature_how_it_works', $1::jsonb, 'Visibilidade e textos do card Como ganhar pontos na Home do app mobile', NOW())
+       ON CONFLICT (key)
+       DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+      [JSON.stringify(payload)]
+    );
+    return payload;
+  },
+
   async getReferralConfig(): Promise<{ enabled: boolean; bonus_points: number }> {
     try {
       const res = await query(

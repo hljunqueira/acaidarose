@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { getAuthUser, hasRole } from '@/lib/api/authGuard';
+import { formatLoyaltyError } from '@/lib/services/loyaltyErrors';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const [referral, campaigns, birthday, receipt, stores, content, presentation, points_rate] = await Promise.all([
+    const [referral, campaigns, birthday, receipt, stores, content, presentation, points_rate, how_it_works] = await Promise.all([
       loyaltyRepository.getReferralConfig(),
       loyaltyRepository.getCampaignsConfig(),
       loyaltyRepository.getBirthdayConfig(),
@@ -15,15 +16,22 @@ export async function GET() {
       loyaltyRepository.getContentConfig(),
       loyaltyRepository.getPresentationConfig(),
       loyaltyRepository.getPointsRateConfig(),
+      loyaltyRepository.getHowItWorksConfig(),
     ]);
     return NextResponse.json(
-      { referral, campaigns, birthday, receipt, stores, content, presentation, points_rate },
+      { referral, campaigns, birthday, receipt, stores, content, presentation, points_rate, how_it_works },
       { status: 200, headers: { 'Cache-Control': 'no-store, max-age=0' } }
     );
   } catch (error: any) {
     console.error('Erro em GET /api/loyalty/settings:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao carregar configurações de fidelidade.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível carregar as definições agora. Tenta novamente.',
+          { request }
+        ),
+      },
       { status: 500 }
     );
   }
@@ -147,14 +155,37 @@ export async function PATCH(request: NextRequest) {
       });
     }
 
+    let how_it_works = await loyaltyRepository.getHowItWorksConfig();
+    if (body?.how_it_works !== undefined && typeof body.how_it_works === 'object') {
+      how_it_works = await loyaltyRepository.updateHowItWorksConfig({
+        enabled:
+          typeof body.how_it_works.enabled === 'boolean'
+            ? body.how_it_works.enabled
+            : how_it_works.enabled,
+        title:
+          typeof body.how_it_works.title === 'string'
+            ? body.how_it_works.title
+            : how_it_works.title,
+        steps: Array.isArray(body.how_it_works.steps)
+          ? body.how_it_works.steps
+          : how_it_works.steps,
+      });
+    }
+
     return NextResponse.json(
-      { referral, campaigns, birthday, receipt, stores, content, presentation, points_rate },
+      { referral, campaigns, birthday, receipt, stores, content, presentation, points_rate, how_it_works },
       { status: 200 }
     );
   } catch (error: any) {
     console.error('Erro em PATCH /api/loyalty/settings:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao atualizar configurações de fidelidade.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível guardar as configurações agora. Tenta novamente.',
+          { request, adminRole: user?.role }
+        ),
+      },
       { status: 500 }
     );
   }

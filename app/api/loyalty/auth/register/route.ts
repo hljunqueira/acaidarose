@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
+import { formatLoyaltyError } from '@/lib/services/loyaltyErrors';
 import { checkRateLimit } from '@/lib/services/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -14,9 +15,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let attemptedUsername = '';
   try {
     const body = await request.json();
     const { phone, name, password, username, nif, referral_code, tenant_id } = body;
+    attemptedUsername = String(username || '').trim();
 
     if (!phone || !name || !password) {
       return NextResponse.json(
@@ -126,7 +129,13 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em /api/loyalty/auth/register:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao realizar registo no programa de fidelidade.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível concluir o teu registo agora. Tenta novamente em instantes.',
+          { request, loginIdentifier: attemptedUsername }
+        ),
+      },
       { status: 500 }
     );
   }

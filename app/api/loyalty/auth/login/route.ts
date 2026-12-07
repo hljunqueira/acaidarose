@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
+import { formatLoyaltyError } from '@/lib/services/loyaltyErrors';
 import { checkRateLimit } from '@/lib/services/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -14,9 +15,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let attemptedLogin = '';
   try {
     const body = await request.json();
     const { login, password } = body;
+    attemptedLogin = String(login || '').trim();
 
     if (!login || !password) {
       return NextResponse.json(
@@ -83,7 +86,13 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em /api/loyalty/auth/login:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao realizar login.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível iniciar sessão agora. Tenta novamente em instantes.',
+          { request, loginIdentifier: attemptedLogin }
+        ),
+      },
       { status: 500 }
     );
   }

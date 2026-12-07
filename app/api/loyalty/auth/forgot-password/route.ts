@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { query } from '@/lib/db/postgres';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { sendPasswordResetEmail } from '@/lib/services/emailService';
+import { formatLoyaltyError } from '@/lib/services/loyaltyErrors';
 import { checkRateLimit } from '@/lib/services/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -17,9 +18,11 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let attemptedId = '';
   try {
     const body = await request.json();
     const rawIdentifier = String(body?.identifier || '').trim();
+    attemptedId = rawIdentifier;
     const ipAddress =
       request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
 
@@ -94,7 +97,13 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em /api/loyalty/auth/forgot-password:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro interno ao solicitar recuperação.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível processar o pedido de recuperação agora. Tenta novamente.',
+          { request, loginIdentifier: attemptedId }
+        ),
+      },
       { status: 500 }
     );
   }

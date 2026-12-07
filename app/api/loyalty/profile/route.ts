@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
+import { formatLoyaltyError } from '@/lib/services/loyaltyErrors';
 
 export const dynamic = 'force-dynamic';
 
@@ -64,7 +65,13 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em GET /api/loyalty/profile:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao carregar perfil.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível carregar o teu perfil agora. Tenta novamente.',
+          { request }
+        ),
+      },
       { status: 500 }
     );
   }
@@ -174,7 +181,13 @@ export async function PATCH(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em PATCH /api/loyalty/profile:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao atualizar perfil.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível guardar as alterações agora. Tenta novamente.',
+          { request }
+        ),
+      },
       { status: 500 }
     );
   }
@@ -202,7 +215,13 @@ export async function DELETE(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em DELETE /api/loyalty/profile:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao eliminar conta.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível eliminar a conta agora. Tenta novamente em instantes.',
+          { request }
+        ),
+      },
       { status: 500 }
     );
   }

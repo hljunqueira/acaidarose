@@ -3,6 +3,7 @@ import { mkdir, unlink, writeFile } from 'fs/promises';
 import path from 'path';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
+import { formatLoyaltyError } from '@/lib/services/loyaltyErrors';
 
 export const dynamic = 'force-dynamic';
 
@@ -169,7 +170,13 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em POST /api/loyalty/avatar:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao guardar foto de perfil.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível guardar a foto de perfil agora. Tenta novamente.',
+          { request }
+        ),
+      },
       { status: 500 }
     );
   }

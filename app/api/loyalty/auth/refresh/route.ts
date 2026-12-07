@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
+import { formatLoyaltyError } from '@/lib/services/loyaltyErrors';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,7 +71,13 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em /api/loyalty/auth/refresh:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao renovar sessão.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível renovar a sessão agora. Inicia sessão novamente.',
+          { request }
+        ),
+      },
       { status: 500 }
     );
   }

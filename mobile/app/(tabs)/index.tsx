@@ -75,6 +75,7 @@ export default function HomeScreen() {
       return res.data as {
         points_rate?: { points_per_euro?: number };
         birthday?: { enabled?: boolean; bonus_points?: number };
+        how_it_works?: { enabled?: boolean; title?: string; steps?: string[] };
       };
     },
     staleTime: 1000 * 60 * 5,
@@ -101,7 +102,20 @@ export default function HomeScreen() {
     loyaltySettings?.birthday?.enabled && customer && !customer.birth_date
   );
   const birthdayBonusPts = loyaltySettings?.birthday?.bonus_points ?? 20;
-  const showHowItWorks = !isLoadingTransactions && balance === 0 && transactions.length === 0;
+  const howItWorksEnabled = loyaltySettings?.how_it_works?.enabled !== false;
+  const howItWorksTitle =
+    loyaltySettings?.how_it_works?.title?.trim() || t('howItWorksTitle');
+  const howItWorksSteps =
+    Array.isArray(loyaltySettings?.how_it_works?.steps) &&
+    loyaltySettings.how_it_works.steps.length > 0
+      ? loyaltySettings.how_it_works.steps
+      : [
+          t('howItWorksStep1'),
+          t('howItWorksStep2', { rate: pointsPerEuro }),
+          t('howItWorksStep3'),
+        ];
+  const showHowItWorks =
+    howItWorksEnabled && !isLoadingTransactions && balance === 0 && transactions.length === 0;
 
   // Prioriza prémios já desbloqueados; se ainda não houver nenhum, mostra progresso para o mais próximo
   const { nextReward, unlockedRewardsCount } = useMemo(() => {
@@ -443,14 +457,10 @@ export default function HomeScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Info size={16} color={Colors.primary} />
               <Text style={{ fontSize: 14, fontWeight: '800', color: Colors.text }}>
-                {t('howItWorksTitle')}
+                {howItWorksTitle}
               </Text>
             </View>
-            {[
-              t('howItWorksStep1'),
-              t('howItWorksStep2', { rate: pointsPerEuro }),
-              t('howItWorksStep3'),
-            ].map((stepText, idx) => (
+            {howItWorksSteps.map((stepText, idx) => (
               <View key={idx} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                 <View
                   style={{

@@ -70,6 +70,11 @@ interface OverviewData {
   points_rate_config?: {
     points_per_euro: number
   }
+  how_it_works_config?: {
+    enabled: boolean
+    title: string
+    steps: string[]
+  }
   push_logs?: Array<{
     id: string
     tenant_id: string | null
@@ -269,6 +274,12 @@ export default function CashbackManagementView() {
   // Birthday & Receipt settings
   const [pointsPerEuro, setPointsPerEuro] = useState('1')
   const [savingPointsRate, setSavingPointsRate] = useState(false)
+  const [howItWorksEnabled, setHowItWorksEnabled] = useState(true)
+  const [howItWorksTitle, setHowItWorksTitle] = useState('')
+  const [howItWorksStep1, setHowItWorksStep1] = useState('')
+  const [howItWorksStep2, setHowItWorksStep2] = useState('')
+  const [howItWorksStep3, setHowItWorksStep3] = useState('')
+  const [savingHowItWorks, setSavingHowItWorks] = useState(false)
   const [birthdayEnabled, setBirthdayEnabled] = useState(false)
   const [birthdayBonus, setBirthdayBonus] = useState('25')
   const [savingBirthday, setSavingBirthday] = useState(false)
@@ -366,6 +377,14 @@ export default function CashbackManagementView() {
       setBirthdayEnabled(Boolean(json?.birthday_config?.enabled))
       setBirthdayBonus(String(json?.birthday_config?.bonus_points ?? 25))
       setPointsPerEuro(String(json?.points_rate_config?.points_per_euro ?? 1))
+      setHowItWorksEnabled(json?.how_it_works_config?.enabled !== false)
+      setHowItWorksTitle(String(json?.how_it_works_config?.title || ''))
+      const hiwSteps = Array.isArray(json?.how_it_works_config?.steps)
+        ? json.how_it_works_config.steps
+        : []
+      setHowItWorksStep1(String(hiwSteps[0] || ''))
+      setHowItWorksStep2(String(hiwSteps[1] || ''))
+      setHowItWorksStep3(String(hiwSteps[2] || ''))
       setShowPointsOnReceipt(json?.receipt_config?.show_points_on_receipt !== false)
       setDisabledStoreIds(
         Array.isArray(json?.stores_config?.disabled_tenant_ids)
@@ -1235,6 +1254,38 @@ export default function CashbackManagementView() {
     }
   }
 
+  const handleSaveHowItWorksConfig = async (overrideEnabled?: boolean) => {
+    const nextEnabled = overrideEnabled !== undefined ? overrideEnabled : howItWorksEnabled
+    const steps = [howItWorksStep1, howItWorksStep2, howItWorksStep3]
+      .map((s) => s.trim())
+      .filter(Boolean)
+    setSavingHowItWorks(true)
+    try {
+      const res = await authFetch('/api/loyalty/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          how_it_works: {
+            enabled: nextEnabled,
+            title: howItWorksTitle.trim(),
+            steps,
+          },
+        }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        toast.error(json?.error || 'Erro ao guardar card Como ganhar pontos.')
+        return
+      }
+      setHowItWorksEnabled(json?.how_it_works?.enabled !== false)
+      toast.success('Configuração do card "Como ganhar pontos" guardada.')
+    } catch {
+      toast.error('Erro ao guardar card Como ganhar pontos.')
+    } finally {
+      setSavingHowItWorks(false)
+    }
+  }
+
   const handleSaveBirthdayConfig = async (overrideEnabled?: boolean) => {
     const nextEnabled = overrideEnabled !== undefined ? overrideEnabled : birthdayEnabled
     setSavingBirthday(true)
@@ -1796,6 +1847,87 @@ export default function CashbackManagementView() {
               >
                 Guardar Aniversário
               </Button>
+            </div>
+          </Card>
+
+          <Card className="rounded-3xl border border-purple-150 dark:border-white/15 bg-white dark:bg-[#160228] p-6 lg:col-span-2 space-y-5 shadow-xs">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-black text-purple-950 dark:text-white">
+                  Card &quot;Como ganhar pontos&quot; (Home do App)
+                </h2>
+                <p className="text-xs sm:text-sm text-purple-700/80 dark:text-purple-200/70 mt-1">
+                  Exibido na tela inicial para clientes com 0 pontos. Desative para ocultar ou
+                  personalize o título e os 3 passos (deixe em branco para usar o texto padrão).
+                </p>
+              </div>
+              <Switch
+                checked={howItWorksEnabled}
+                onCheckedChange={(checked) => {
+                  setHowItWorksEnabled(checked)
+                  handleSaveHowItWorksConfig(checked)
+                }}
+                disabled={savingHowItWorks}
+              />
+            </div>
+
+            <div className="border-t border-purple-100 dark:border-white/10 pt-5 space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-purple-900 dark:text-purple-200 mb-1">
+                  Título do Card (opcional)
+                </label>
+                <Input
+                  value={howItWorksTitle}
+                  onChange={(e) => setHowItWorksTitle(e.target.value)}
+                  placeholder="Como ganhar pontos"
+                  className="rounded-xl border-purple-200 dark:border-white/15"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-purple-900 dark:text-purple-200 mb-1">
+                    Passo 1
+                  </label>
+                  <Input
+                    value={howItWorksStep1}
+                    onChange={(e) => setHowItWorksStep1(e.target.value)}
+                    placeholder="Apresenta o teu QR Code ou telemóvel no balcão antes de pagar."
+                    className="rounded-xl border-purple-200 dark:border-white/15"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-purple-900 dark:text-purple-200 mb-1">
+                    Passo 2
+                  </label>
+                  <Input
+                    value={howItWorksStep2}
+                    onChange={(e) => setHowItWorksStep2(e.target.value)}
+                    placeholder="Acumulas pontos por cada 1,00 € gasto em açaí."
+                    className="rounded-xl border-purple-200 dark:border-white/15"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-purple-900 dark:text-purple-200 mb-1">
+                    Passo 3
+                  </label>
+                  <Input
+                    value={howItWorksStep3}
+                    onChange={(e) => setHowItWorksStep3(e.target.value)}
+                    placeholder="Troca os teus pontos por prémios grátis na aba Prémios."
+                    className="rounded-xl border-purple-200 dark:border-white/15"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end pt-1">
+                <Button
+                  size="sm"
+                  onClick={() => handleSaveHowItWorksConfig()}
+                  disabled={savingHowItWorks}
+                  className="h-10 px-5 bg-gradient-to-r from-purple-700 to-pink-600 dark:from-pink-600 dark:to-purple-600 hover:from-purple-800 hover:to-pink-700 text-white text-xs font-black rounded-xl cursor-pointer shadow-md"
+                >
+                  {savingHowItWorks ? 'A guardar...' : 'Guardar Card'}
+                </Button>
+              </div>
             </div>
           </Card>
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
+import { formatLoyaltyError } from '@/lib/services/loyaltyErrors';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,7 +48,13 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em /api/loyalty/transactions:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao consultar extrato de transações.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível carregar o teu extrato agora. Tenta novamente.',
+          { request }
+        ),
+      },
       { status: 500 }
     );
   }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db/postgres';
 import { getAuthUser, hasRole } from '@/lib/api/authGuard';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
+import { formatLoyaltyError } from '@/lib/services/loyaltyErrors';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +30,7 @@ export async function GET(request: NextRequest) {
       contentConfig,
       presentationConfig,
       pointsRateConfig,
+      howItWorksConfig,
       pushLogs,
       statsRes,
       rewardsRes,
@@ -47,6 +49,7 @@ export async function GET(request: NextRequest) {
       loyaltyRepository.getContentConfig(),
       loyaltyRepository.getPresentationConfig(),
       loyaltyRepository.getPointsRateConfig(),
+      loyaltyRepository.getHowItWorksConfig(),
       loyaltyRepository.listPushLogs(30),
       query(`
         SELECT
@@ -159,6 +162,7 @@ export async function GET(request: NextRequest) {
         content_config: contentConfig,
         presentation_config: presentationConfig,
         points_rate_config: pointsRateConfig,
+        how_it_works_config: howItWorksConfig,
         push_logs: pushLogs,
         rewards: rewardsRes.rows || [],
         campaigns: campaignsRes.rows || [],
@@ -173,7 +177,13 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error('Erro em GET /api/loyalty/admin/overview:', error);
     return NextResponse.json(
-      { error: error?.message || 'Erro ao carregar painel de cashback.' },
+      {
+        error: formatLoyaltyError(
+          error,
+          'Não foi possível carregar o painel de cashback agora.',
+          { request, adminRole: user?.role }
+        ),
+      },
       { status: 500 }
     );
   }
