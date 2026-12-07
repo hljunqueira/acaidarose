@@ -368,21 +368,32 @@ export default function TableCheckoutDetail({
 
       // 2. Creditar pontos de Cashback se cliente fidelidade foi identificado
       if (options?.loyaltyCustomerId && method !== 'POINTS') {
-        const eligibleTotal = options?.totalWithBags ?? total
+        const sourceItems =
+          tableOrders.length > 0
+            ? tableOrders.flatMap((o: any) => (Array.isArray(o.items) ? o.items : []))
+            : Array.isArray(table.items)
+              ? table.items
+              : []
+        const realTableItems = sourceItems
+          .filter((it: any) => !it.isBagItem && it.id !== 'bag-item' && it.containerId !== 'saco-transporte')
+          .map((it: any) => ({
+            product_container_id: it.containerId,
+            name: it.containerName || it.name || 'Item',
+            line_total: Number(it.lineTotal || 0),
+          }))
+        const tableSessionKey = (table as any).openedAt || (table as any).updatedAt || `${sourceItems.length}_${total}`
         try {
           const authFetch = useAuthStore.getState().authFetch
-          const currentUser = useAuthStore.getState().user
           const creditRes = await authFetch('/api/pdv/loyalty/credit', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-idempotency-key': `TABLE_CLOSE_${table.id}_${Date.now()}`,
+              'x-idempotency-key': `TABLE_CLOSE_${table.id}_${tableSessionKey}`,
             },
             body: JSON.stringify({
               tenant_id: table.tenantId,
               customer_id: options.loyaltyCustomerId,
-              cashier_user_id: currentUser?.id,
-              items: [{ line_total: eligibleTotal, cashback_enabled: true }],
+              items: realTableItems,
             }),
           })
           const creditJson = await creditRes.json()

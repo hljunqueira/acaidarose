@@ -197,6 +197,7 @@ export default function AppSidebar({
 
   const getGroupForView = (v: AppViewId): string => {
     if (['dev_hub', 'prevention_center', 'audit_logs', 'manuals_admin'].includes(v)) return 'devHub'
+    if (v === 'loyalty_cashback' && isTenantAdmin) return 'salon'
     if (['franchise', 'franchise_candidates', 'store_requests', 'franchise_requests', 'loyalty_cashback', 'site_management', 'supply_hub'].includes(v)) return 'franchise'
     if (['analytics_overview', 'analytics_products', 'analytics_toppings'].includes(v)) return 'analytics'
     if (['pdv', 'qrcode', 'orders_history', 'tables'].includes(v)) return 'salon'
@@ -313,6 +314,7 @@ export default function AppSidebar({
           { id: 'qrcode', label: 'Pedidos & KDS Cozinha', subtitle: 'Fila em Tempo Real', show: true },
           { id: 'orders_history', label: 'Histórico de Pedidos', subtitle: 'Auditoria & Filtro por Data', show: true },
           { id: 'tables', label: 'Gestão de Mesas', subtitle: 'Salão & Comandas', show: true },
+          { id: 'loyalty_cashback', label: 'Cashback & Solicitações', subtitle: 'Pontos & Compensação B2B', show: true },
         ],
       },
       {
@@ -431,6 +433,7 @@ export default function AppSidebar({
           { id: 'qrcode', label: 'Pedidos & KDS Cozinha', subtitle: 'Fila em Tempo Real', show: true },
           { id: 'orders_history', label: 'Histórico de Pedidos', subtitle: 'Auditoria & Filtro por Data', show: true },
           { id: 'tables', label: 'Gestão de Mesas', subtitle: 'Salão & Comandas', show: true },
+          { id: 'loyalty_cashback', label: 'Cashback & Solicitações', subtitle: 'Pontos & Compensação B2B', show: true },
         ],
       },
       {
@@ -509,6 +512,7 @@ export default function AppSidebar({
           { id: 'qrcode', label: 'Pedidos & KDS Cozinha', subtitle: 'Fila em Tempo Real', show: true },
           { id: 'orders_history', label: 'Histórico de Pedidos', subtitle: 'Auditoria & Filtro por Data', show: true },
           { id: 'tables', label: 'Gestão de Mesas', subtitle: 'Salão & Comandas', show: true },
+          { id: 'loyalty_cashback', label: 'Cashback & Solicitações', subtitle: 'Pontos & Compensação B2B', show: true },
         ],
       },
       {

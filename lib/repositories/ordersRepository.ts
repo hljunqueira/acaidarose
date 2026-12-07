@@ -7,11 +7,20 @@ import { decrementEstimatedStock } from './inventoryRepository'
 export async function createOrder(payload: any): Promise<Order> {
   const orderId = payload.id || uuidv4()
   
-  // Normalizar Tenant ID canônico
-  let tenantId = '11111111-1111-1111-1111-111111111111'
+  // Resolver Tenant ID dinamicamente a partir da tabela tenants (zero UUID hardcoded)
+  let tenantId = ''
   if (payload.tenantId || payload.loja) {
     const resolvedTenant = await getTenantByIdOrSlug(payload.tenantId || payload.loja)
     if (resolvedTenant) tenantId = resolvedTenant.id
+  }
+  if (!tenantId) {
+    const hqRes = await query(
+      `SELECT id FROM tenants WHERE is_headquarters = TRUE AND active = TRUE AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1`
+    )
+    tenantId = hqRes.rows[0]?.id || ''
+  }
+  if (!tenantId) {
+    throw new Error('Loja (tenant_id) obrigatória e nenhuma matriz ativa encontrada.')
   }
 
   const consumptionType = payload.consumptionType === 'TAKEAWAY' || payload.isTakeaway ? 'TAKEAWAY' : 'DINE_IN'

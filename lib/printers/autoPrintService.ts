@@ -15,6 +15,7 @@ import {
   buildTicketOnlyEscPosReceipt,
   ESC_POS_COMMANDS,
   FullOrderReceiptOptions,
+  isEmptySectionPayload,
 } from './escposBuilder'
 import { THERMAL_LOGO_BASE64, generateReceiptQrCodeBase64 } from './logoData'
 import { generateOrderReceiptUrl } from '@/lib/services/qrCodeService'
@@ -149,7 +150,7 @@ export async function printOrderDirectly(
         })
       }
 
-      if (textPayload.includes('(Nenhum item desta secao para impressao)')) {
+      if (isEmptySectionPayload(textPayload)) {
         continue
       }
 

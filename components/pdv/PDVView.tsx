@@ -414,22 +414,25 @@ export default function PDVView({
       let receiptLoyalty: OrderReceiptLoyaltySummary | null = null
       if (options?.loyaltyCustomerId && method !== 'POINTS') {
         const orderId = order?.id || order?.order?.id
-        const eligibleTotal = options?.totalWithBags ?? currentTotal
+        const realOrderItems = (Array.isArray(items) ? items : [])
+          .filter((it: any) => !it.isBagItem && it.id !== 'bag-item' && it.containerId !== 'saco-transporte')
+          .map((it: any) => ({
+            product_container_id: it.containerId,
+            line_total: Number(it.lineTotal || 0),
+          }))
         try {
           const authFetch = useAuthStore.getState().authFetch
-          const currentUser = useAuthStore.getState().user
           const creditRes = await authFetch('/api/pdv/loyalty/credit', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-idempotency-key': `POS_ORDER_${orderId || Date.now()}`,
+              'x-idempotency-key': `POS_ORDER_${orderId || `${tenantId}_${items.length}_${currentTotal}`}`,
             },
             body: JSON.stringify({
               tenant_id: tenantId,
               customer_id: options.loyaltyCustomerId,
               order_id: orderId || undefined,
-              cashier_user_id: currentUser?.id,
-              items: [{ line_total: eligibleTotal, cashback_enabled: true }],
+              items: realOrderItems,
             }),
           })
           const creditJson = await creditRes.json()

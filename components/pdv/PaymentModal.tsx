@@ -86,7 +86,7 @@ export default function PaymentModal({
   >([])
   const [redeemingVoucher, setRedeemingVoucher] = useState<string | null>(null)
   const [qrScannerOpen, setQrScannerOpen] = useState(false)
-  const [cashbackEnabledForStore, setCashbackEnabledForStore] = useState(true)
+  const [cashbackEnabledForStore, setCashbackEnabledForStore] = useState(false)
 
   // Sincronizar estado inicial ao abrir o modal
   useEffect(() => {
@@ -108,7 +108,9 @@ export default function PaymentModal({
               : []
             setCashbackEnabledForStore(!disabled.includes(tenantId))
           })
-          .catch(() => {})
+          .catch(() => setCashbackEnabledForStore(false))
+      } else {
+        setCashbackEnabledForStore(false)
       }
     }
   }, [open, initialCustomerName, initialConsumptionType, initialBagQuantity, tenantId])
@@ -267,7 +269,7 @@ export default function PaymentModal({
               <ArrowLeft className="h-3.5 w-3.5" /> Outros métodos
             </button>
             <MBWayQRCodeView
-              phone={customerPhone || storePhone || '+351 912 345 678'}
+              phone={customerPhone || storePhone || ''}
               amount={effectiveTotal}
               orderNumber="BALCÃO"
               onConfirm={handleConfirmMBWay}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
-import { getAuthUser, hasRole } from '@/lib/api/authGuard';
+import { getAuthUser, getAuthorizedTenantId, hasRole } from '@/lib/api/authGuard';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +22,17 @@ export async function POST(request: NextRequest) {
         { error: 'Informe o telemóvel, @username ou código QR do cliente.' },
         { status: 400 }
       );
+    }
+
+    const effectiveTenantId = getAuthorizedTenantId(user, body?.tenant_id);
+    if (effectiveTenantId) {
+      const storesCfg = await loyaltyRepository.getEnabledStoresConfig();
+      if ((storesCfg.disabled_tenant_ids || []).includes(effectiveTenantId)) {
+        return NextResponse.json(
+          { error: 'Esta loja não participa do programa de Cashback.' },
+          { status: 403 }
+        );
+      }
     }
 
     const result = await loyaltyRepository.lookupCustomerForPDV(queryText);

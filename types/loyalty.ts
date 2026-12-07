@@ -33,6 +33,7 @@ export interface LoyaltyReward {
   name: string;
   description: string | null;
   points_cost: number;
+  clearing_cost_eur?: number | null;
   category: string;
   image_url: string | null;
   active: boolean;
@@ -54,6 +55,8 @@ export interface LoyaltyTransaction {
   customer_id: string;
   type: LoyaltyTransactionType;
   points: number;
+  remaining_points?: number;
+  funding_source?: string | null;
   description: string;
   order_id: string | null;
   idempotency_key: string | null;
@@ -72,6 +75,8 @@ export interface LoyaltyVoucher {
   reward_id: string;
   voucher_code: string;
   status: LoyaltyVoucherStatus;
+  points_cost_snapshot?: number | null;
+  clearing_cost_snapshot?: number | null;
   expires_at: string;
   redeemed_at: string | null;
   redeemed_order_id: string | null;
@@ -94,16 +99,40 @@ export interface LoyaltyCampaign {
   created_at: string;
 }
 
-export type LoyaltyClearingStatus = 'PENDING' | 'SETTLED_IN_ROYALTIES';
+export type LoyaltyClearingStatus = 'PENDING' | 'NEEDS_COST_REVIEW' | 'SETTLED_IN_ROYALTIES';
 
 export interface LoyaltyClearingSettlement {
   id: string;
   issuing_tenant_id: string;
   redeeming_tenant_id: string;
   voucher_id: string;
+  points_covered?: number;
   cost_amount: number;
   status: LoyaltyClearingStatus;
   settled_at: string | null;
+  created_at: string;
+}
+
+export type LoyaltyPointRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface LoyaltyPointRequest {
+  id: string;
+  tenant_id: string;
+  tenant_name?: string | null;
+  customer_id: string;
+  customer_name?: string | null;
+  customer_username?: string | null;
+  customer_phone?: string | null;
+  requested_by_user_id: string | null;
+  requested_by_name: string | null;
+  points_delta: number;
+  order_reference: string | null;
+  reason: string;
+  status: LoyaltyPointRequestStatus;
+  reviewed_by_user_id: string | null;
+  reviewed_by_name: string | null;
+  review_notes: string | null;
+  reviewed_at: string | null;
   created_at: string;
 }
 

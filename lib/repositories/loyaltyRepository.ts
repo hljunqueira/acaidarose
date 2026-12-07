@@ -46,6 +46,81 @@ function generateReferralCode(customerName?: string): string {
 }
 
 export const loyaltyRepository = {
+  /**
+   * Resolve dinamicamente o ID da Matriz (HQ) a partir da tabela tenants.
+   * Zero UUID hardcoded.
+   */
+  async getHeadquartersTenantId(client?: { query: (sql: string, params?: any[]) => Promise<any> }): Promise<string> {
+    const exec = client ? client.query.bind(client) : query;
+    const hqRes = await exec(
+      `SELECT id FROM tenants
+       WHERE is_headquarters = TRUE AND active = TRUE AND deleted_at IS NULL
+       ORDER BY created_at ASC
+       LIMIT 1`
+    );
+    if (hqRes.rows[0]?.id) {
+      return hqRes.rows[0].id;
+    }
+    const anyRes = await exec(
+      `SELECT id FROM tenants
+       WHERE active = TRUE AND deleted_at IS NULL
+       ORDER BY created_at ASC
+       LIMIT 1`
+    );
+    if (anyRes.rows[0]?.id) {
+      return anyRes.rows[0].id;
+    }
+    throw new Error('Nenhuma loja ativa configurada no sistema.');
+  },
+
+  /**
+   * Consome lotes FIFO (remaining_points > 0) de um cliente.
+   * Retorna as alocações consumidas ordenadas da mais antiga para a mais recente.
+   */
+  async consumePointsFIFO(
+    client: { query: (sql: string, params?: any[]) => Promise<any> },
+    customerId: string,
+    pointsNeeded: number
+  ): Promise<Array<{ credit_transaction_id: string; origin_tenant_id: string; points_allocated: number }>> {
+    if (pointsNeeded <= 0) return [];
+    const lotsRes = await client.query(
+      `SELECT id, tenant_id, remaining_points
+       FROM loyalty_transactions
+       WHERE customer_id = $1
+         AND type = 'CREDIT'
+         AND status = 'APPROVED'
+         AND remaining_points > 0
+       ORDER BY created_at ASC
+       FOR UPDATE`,
+      [customerId]
+    );
+
+    const allocations: Array<{ credit_transaction_id: string; origin_tenant_id: string; points_allocated: number }> = [];
+    let remaining = pointsNeeded;
+
+    for (const lot of lotsRes.rows) {
+      if (remaining <= 0) break;
+      const take = Math.min(Number(lot.remaining_points), remaining);
+      if (take <= 0) continue;
+
+      await client.query(
+        `UPDATE loyalty_transactions
+         SET remaining_points = remaining_points - $1
+         WHERE id = $2`,
+        [take, lot.id]
+      );
+
+      allocations.push({
+        credit_transaction_id: lot.id,
+        origin_tenant_id: lot.tenant_id,
+        points_allocated: take,
+      });
+      remaining -= take;
+    }
+
+    return allocations;
+  },
+
   // ==========================================================================
   // CLIENTES (AUTENTICAÇÃO & PERFIL)
   // ==========================================================================
@@ -424,12 +499,12 @@ export const loyaltyRepository = {
         [newBalance, input.customer_id]
       );
 
-      // Insere o extrato com chave de idempotência
+      // Insere o extrato com chave de idempotência e saldo FIFO (remaining_points)
       await client.query(
         `INSERT INTO loyalty_transactions (
-          tenant_id, customer_id, type, points, description, 
-          order_id, idempotency_key, cashier_user_id, status
-        ) VALUES ($1, $2, 'CREDIT', $3, $4, $5, $6, $7, 'APPROVED')`,
+          tenant_id, customer_id, type, points, remaining_points, funding_source,
+          description, order_id, idempotency_key, cashier_user_id, status
+        ) VALUES ($1, $2, 'CREDIT', $3, $3, 'STORE_SALE', $4, $5, $6, $7, 'APPROVED')`,
         [
           input.tenant_id,
           input.customer_id,
@@ -441,7 +516,7 @@ export const loyaltyRepository = {
         ]
       );
 
-      // Bónus de indicação na 1ª compra do convidado (se ativo pelo admin)
+      // Bónus de indicação na 1ª compra do convidado (financiado pela Matriz / HQ)
       if (referredById && refConfig.enabled && refConfig.bonus_points > 0) {
         const inviteeKey = `REFERRAL_BONUS_INVITEE_${input.customer_id}`;
         const referrerKey = `REFERRAL_BONUS_REFERRER_${input.customer_id}`;
@@ -452,6 +527,7 @@ export const loyaltyRepository = {
 
         if (alreadyAwarded.rows.length === 0) {
           const bonus = refConfig.bonus_points;
+          const hqTenantId = await this.getHeadquartersTenantId(client);
           newBalance += bonus;
 
           await client.query(
@@ -460,10 +536,11 @@ export const loyaltyRepository = {
           );
           await client.query(
             `INSERT INTO loyalty_transactions (
-              tenant_id, customer_id, type, points, description, idempotency_key, status
-            ) VALUES ($1, $2, 'CREDIT', $3, $4, $5, 'APPROVED')`,
+              tenant_id, customer_id, type, points, remaining_points, funding_source,
+              description, idempotency_key, status
+            ) VALUES ($1, $2, 'CREDIT', $3, $3, 'REFERRAL_BONUS', $4, $5, 'APPROVED')`,
             [
-              input.tenant_id,
+              hqTenantId,
               input.customer_id,
               bonus,
               'Bónus de boas-vindas — Convite de amigo',
@@ -477,10 +554,11 @@ export const loyaltyRepository = {
           );
           await client.query(
             `INSERT INTO loyalty_transactions (
-              tenant_id, customer_id, type, points, description, idempotency_key, status
-            ) VALUES ($1, $2, 'CREDIT', $3, $4, $5, 'APPROVED')`,
+              tenant_id, customer_id, type, points, remaining_points, funding_source,
+              description, idempotency_key, status
+            ) VALUES ($1, $2, 'CREDIT', $3, $3, 'REFERRAL_BONUS', $4, $5, 'APPROVED')`,
             [
-              input.tenant_id,
+              hqTenantId,
               referredById,
               bonus,
               `Bónus Convidar Amigo (${customerUsername || 'novo cliente'})`,
@@ -526,13 +604,13 @@ export const loyaltyRepository = {
     const cleanCode = input.voucher_code.trim().toUpperCase();
 
     return await withTransaction(async (client) => {
-      // 1. Trava estrita de linha para evitar resgates concorrentes em múltiplos caixas
+      // 1. Trava estrita de linha em loyalty_vouchers para evitar resgates concorrentes em múltiplos caixas
       const voucherRes = await client.query(
-        `SELECT v.*, r.name as reward_name, r.points_cost 
+        `SELECT v.*, r.name as reward_name, r.points_cost, r.clearing_cost_eur
          FROM loyalty_vouchers v
          JOIN loyalty_rewards r ON r.id = v.reward_id
          WHERE UPPER(v.voucher_code) = $1 
-         FOR UPDATE`,
+         FOR UPDATE OF v`,
         [cleanCode]
       );
 
@@ -564,15 +642,61 @@ export const loyaltyRepository = {
         [input.order_id || null, input.cashier_user_id || null, voucher.id]
       );
 
-      // 3. Se a loja de resgate for diferente da loja de emissão, registra compensação B2B
-      if (voucher.tenant_id !== input.tenant_id) {
-        // Custo estimado de insumo (CMV padrão aprox 2.00 €)
-        const estimatedCmv = 2.0;
+      // 3. Clearing B2B proporcional real baseado nas lojas de origem FIFO (Opção A — zero fallback 2,00 €)
+      const allocRes = await client.query(
+        `SELECT origin_tenant_id, SUM(points_allocated)::int AS points_sum
+         FROM loyalty_voucher_point_allocations
+         WHERE voucher_id = $1 AND status = 'ALLOCATED'
+         GROUP BY origin_tenant_id`,
+        [voucher.id]
+      );
+
+      await client.query(
+        `UPDATE loyalty_voucher_point_allocations
+         SET status = 'REDEEMED'
+         WHERE voucher_id = $1 AND status = 'ALLOCATED'`,
+        [voucher.id]
+      );
+
+      const rawClearingCost =
+        voucher.clearing_cost_snapshot != null
+          ? Number(voucher.clearing_cost_snapshot)
+          : voucher.clearing_cost_eur != null
+            ? Number(voucher.clearing_cost_eur)
+            : null;
+      const hasValidClearingCost = rawClearingCost !== null && Number.isFinite(rawClearingCost) && rawClearingCost > 0;
+      const totalVoucherPoints = Number(voucher.points_cost_snapshot || voucher.points_cost || 0);
+
+      if (allocRes.rows.length > 0) {
+        const allocatedTotal = allocRes.rows.reduce((acc: number, r: any) => acc + Number(r.points_sum || 0), 0);
+        const denom = allocatedTotal > 0 ? allocatedTotal : Math.max(1, totalVoucherPoints);
+
+        for (const row of allocRes.rows) {
+          const originTenantId = row.origin_tenant_id;
+          const pts = Number(row.points_sum || 0);
+          if (!originTenantId || originTenantId === input.tenant_id || pts <= 0) continue;
+
+          const proportionalCost = hasValidClearingCost
+            ? Math.round((rawClearingCost! * (pts / denom)) * 100) / 100
+            : 0;
+          const clearingStatus = hasValidClearingCost ? 'PENDING' : 'NEEDS_COST_REVIEW';
+
+          await client.query(
+            `INSERT INTO loyalty_clearing_settlements (
+              issuing_tenant_id, redeeming_tenant_id, voucher_id, points_covered, cost_amount, status
+            ) VALUES ($1, $2, $3, $4, $5, $6)`,
+            [originTenantId, input.tenant_id, voucher.id, pts, proportionalCost, clearingStatus]
+          );
+        }
+      } else if (voucher.tenant_id && voucher.tenant_id !== input.tenant_id) {
+        // Vouchers legados gerados antes da tabela de alocações FIFO
+        const legacyCost = hasValidClearingCost ? Math.round(rawClearingCost! * 100) / 100 : 0;
+        const clearingStatus = hasValidClearingCost ? 'PENDING' : 'NEEDS_COST_REVIEW';
         await client.query(
           `INSERT INTO loyalty_clearing_settlements (
-            issuing_tenant_id, redeeming_tenant_id, voucher_id, cost_amount, status
-          ) VALUES ($1, $2, $3, $4, 'PENDING')`,
-          [voucher.tenant_id, input.tenant_id, voucher.id, estimatedCmv]
+            issuing_tenant_id, redeeming_tenant_id, voucher_id, points_covered, cost_amount, status
+          ) VALUES ($1, $2, $3, $4, $5, $6)`,
+          [voucher.tenant_id, input.tenant_id, voucher.id, totalVoucherPoints, legacyCost, clearingStatus]
         );
       }
 
@@ -650,7 +774,7 @@ export const loyaltyRepository = {
         );
       }
 
-      // 3. Debita pontos do cliente
+      // 3. Debita pontos do cliente e consome lotes FIFO por loja de origem
       const newBalance = customer.points_balance - reward.points_cost;
       await client.query(
         `UPDATE loyalty_customers 
@@ -659,15 +783,17 @@ export const loyaltyRepository = {
         [newBalance, customerId]
       );
 
+      const fifoAllocations = await this.consumePointsFIFO(client, customerId, Number(reward.points_cost));
+
       // 4. Registra transação DEBIT
       await client.query(
         `INSERT INTO loyalty_transactions (
-          tenant_id, customer_id, type, points, description, status
-        ) VALUES ($1, $2, 'DEBIT', $3, $4, 'APPROVED')`,
+          tenant_id, customer_id, type, points, remaining_points, funding_source, description, status
+        ) VALUES ($1, $2, 'DEBIT', $3, 0, 'VOUCHER_DEBIT', $4, 'APPROVED')`,
         [tenantId, customerId, reward.points_cost, `Troca de pontos por: ${reward.name}`]
       );
 
-      // 5. Gera código único alfanumérico aleatório com validade de 24 horas
+      // 5. Gera código único alfanumérico aleatório com validade de 24 horas + snapshot imutável de custo/CMV
       let voucherCode = generateVoucherCode();
       let uniqueCode = false;
       while (!uniqueCode) {
@@ -683,16 +809,40 @@ export const loyaltyRepository = {
       }
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // +24h
 
+      const clearingCostSnapshot =
+        reward.clearing_cost_eur != null && Number.isFinite(Number(reward.clearing_cost_eur))
+          ? Number(reward.clearing_cost_eur)
+          : null;
+
       const voucherRes = await client.query(
         `INSERT INTO loyalty_vouchers (
-          tenant_id, customer_id, reward_id, voucher_code, status, expires_at
-        ) VALUES ($1, $2, $3, $4, 'ACTIVE', $5)
+          tenant_id, customer_id, reward_id, voucher_code, status,
+          points_cost_snapshot, clearing_cost_snapshot, expires_at
+        ) VALUES ($1, $2, $3, $4, 'ACTIVE', $5, $6, $7)
         RETURNING *`,
-        [tenantId, customerId, reward.id, voucherCode, expiresAt.toISOString()]
+        [
+          tenantId,
+          customerId,
+          reward.id,
+          voucherCode,
+          Number(reward.points_cost),
+          clearingCostSnapshot,
+          expiresAt.toISOString(),
+        ]
       );
 
+      const createdVoucher = voucherRes.rows[0];
+      for (const alloc of fifoAllocations) {
+        await client.query(
+          `INSERT INTO loyalty_voucher_point_allocations (
+            voucher_id, credit_transaction_id, origin_tenant_id, points_allocated, status
+          ) VALUES ($1, $2, $3, $4, 'ALLOCATED')`,
+          [createdVoucher.id, alloc.credit_transaction_id, alloc.origin_tenant_id, alloc.points_allocated]
+        );
+      }
+
       return {
-        ...voucherRes.rows[0],
+        ...createdVoucher,
         reward,
       };
     });
@@ -1363,9 +1513,8 @@ export const loyaltyRepository = {
 
   async refundExpiredVouchers(): Promise<number> {
     const expiredRes = await query(
-      `SELECT v.id, v.customer_id, v.tenant_id, r.points_cost, r.name as reward_name
+      `SELECT v.id
        FROM loyalty_vouchers v
-       JOIN loyalty_rewards r ON r.id = v.reward_id
        WHERE v.status = 'ACTIVE' 
          AND v.expires_at < NOW()`
     );
@@ -1375,11 +1524,48 @@ export const loyaltyRepository = {
     }
 
     let count = 0;
-    for (const row of expiredRes.rows) {
-      await withTransaction(async (client) => {
+    for (const candidate of expiredRes.rows) {
+      const refundedRow = await withTransaction(async (client) => {
+        // Trava atômica para evitar duplo estorno entre crons/requisições concorrentes
+        const lockRes = await client.query(
+          `SELECT v.id, v.customer_id, v.tenant_id, v.points_cost_snapshot,
+                  r.points_cost, r.name as reward_name
+           FROM loyalty_vouchers v
+           JOIN loyalty_rewards r ON r.id = v.reward_id
+           WHERE v.id = $1 AND v.status = 'ACTIVE' AND v.expires_at < NOW()
+           FOR UPDATE OF v SKIP LOCKED`,
+          [candidate.id]
+        );
+        const row = lockRes.rows[0];
+        if (!row) return null;
+
+        const pointsToRefund = Number(row.points_cost_snapshot || row.points_cost || 0);
+
         // Marca como REFUNDED
         await client.query(
           `UPDATE loyalty_vouchers SET status = 'REFUNDED' WHERE id = $1`,
+          [row.id]
+        );
+
+        // Restaura remaining_points nos lotes originais FIFO
+        const allocRes = await client.query(
+          `SELECT id, credit_transaction_id, points_allocated
+           FROM loyalty_voucher_point_allocations
+           WHERE voucher_id = $1 AND status = 'ALLOCATED'`,
+          [row.id]
+        );
+        for (const alloc of allocRes.rows) {
+          await client.query(
+            `UPDATE loyalty_transactions
+             SET remaining_points = remaining_points + $1
+             WHERE id = $2`,
+            [alloc.points_allocated, alloc.credit_transaction_id]
+          );
+        }
+        await client.query(
+          `UPDATE loyalty_voucher_point_allocations
+           SET status = 'REFUNDED'
+           WHERE voucher_id = $1 AND status = 'ALLOCATED'`,
           [row.id]
         );
 
@@ -1388,33 +1574,102 @@ export const loyaltyRepository = {
           `UPDATE loyalty_customers 
            SET points_balance = points_balance + $1, updated_at = NOW() 
            WHERE id = $2`,
-          [row.points_cost, row.customer_id]
+          [pointsToRefund, row.customer_id]
         );
 
-        // Registra a devolução no extrato
+        // Registra a devolução no extrato (remaining_points = 0 se já restauramos os lotes originais)
+        const restoredViaLots = allocRes.rows.length > 0;
+        const hqTenantId = row.tenant_id || (await this.getHeadquartersTenantId(client));
         await client.query(
           `INSERT INTO loyalty_transactions (
-            tenant_id, customer_id, type, points, description, status
-          ) VALUES ($1, $2, 'CREDIT', $3, $4, 'APPROVED')`,
+            tenant_id, customer_id, type, points, remaining_points, funding_source, description, status
+          ) VALUES ($1, $2, 'CREDIT', $3, $4, 'VOUCHER_REFUND', $5, 'APPROVED')`,
           [
-            row.tenant_id,
+            hqTenantId,
             row.customer_id,
-            row.points_cost,
+            pointsToRefund,
+            restoredViaLots ? 0 : pointsToRefund,
             `Estorno automático de voucher não utilizado (${row.reward_name})`,
           ]
         );
+
+        return {
+          customer_id: row.customer_id,
+          reward_name: row.reward_name,
+          points_cost: pointsToRefund,
+        };
       });
 
-      notifyLoyaltyCustomer(row.customer_id, {
-        title: 'Os teus pontos foram devolvidos',
-        body: `O voucher "${row.reward_name}" expirou e ${row.points_cost} pts voltaram para a tua carteira.`,
-        data: { type: 'VOUCHER_REFUNDED', points: row.points_cost },
-      }).catch(() => { });
+      if (refundedRow) {
+        notifyLoyaltyCustomer(refundedRow.customer_id, {
+          title: 'Os teus pontos foram devolvidos',
+          body: `O voucher "${refundedRow.reward_name}" expirou e ${refundedRow.points_cost} pts voltaram para a tua carteira.`,
+          data: { type: 'VOUCHER_REFUNDED', points: refundedRow.points_cost },
+        }).catch(() => { });
 
-      count++;
+        count++;
+      }
     }
 
     return count;
+  },
+
+  /**
+   * Estorna pontos não gastos quando um pedido é cancelado ou excluído no admin/PDV.
+   */
+  async reverseOrderLoyaltyPoints(orderId: string, reason = 'Cancelamento de pedido'): Promise<number> {
+    if (!orderId) return 0;
+    return await withTransaction(async (client) => {
+      const txRes = await client.query(
+        `SELECT id, tenant_id, customer_id, points, remaining_points
+         FROM loyalty_transactions
+         WHERE order_id = $1
+           AND type = 'CREDIT'
+           AND status = 'APPROVED'
+           AND remaining_points > 0
+         FOR UPDATE`,
+        [orderId]
+      );
+
+      let totalReversed = 0;
+      for (const tx of txRes.rows) {
+        const clawback = Number(tx.remaining_points || 0);
+        if (clawback <= 0) continue;
+
+        await client.query(
+          `UPDATE loyalty_transactions
+           SET remaining_points = 0, status = 'CANCELLED'
+           WHERE id = $1`,
+          [tx.id]
+        );
+
+        await client.query(
+          `UPDATE loyalty_customers
+           SET points_balance = GREATEST(0, points_balance - $1), updated_at = NOW()
+           WHERE id = $2`,
+          [clawback, tx.customer_id]
+        );
+
+        await client.query(
+          `INSERT INTO loyalty_transactions (
+            tenant_id, customer_id, type, points, remaining_points, funding_source,
+            description, order_id, idempotency_key, status
+          ) VALUES ($1, $2, 'DEBIT', $3, 0, 'ORDER_REVERSAL', $4, $5, $6, 'APPROVED')`,
+          [
+            tx.tenant_id,
+            tx.customer_id,
+            clawback,
+            `Estorno de pontos — ${reason} (#${orderId.slice(0, 8)})`,
+            orderId,
+            `ORDER_REVERSAL_${tx.id}`,
+          ]
+        );
+
+        totalReversed += clawback;
+      }
+
+      return totalReversed;
+    });
   },
 
   /**
@@ -1456,6 +1711,7 @@ export const loyaltyRepository = {
         );
         if (exists.rows.length > 0) return false;
 
+        const hqTenantId = c.tenant_id || (await this.getHeadquartersTenantId(client));
         await client.query(
           `UPDATE loyalty_customers
            SET points_balance = points_balance + $1, updated_at = NOW()
@@ -1464,10 +1720,11 @@ export const loyaltyRepository = {
         );
         await client.query(
           `INSERT INTO loyalty_transactions (
-             tenant_id, customer_id, type, points, description, idempotency_key, status
-           ) VALUES ($1, $2, 'CREDIT', $3, $4, $5, 'APPROVED')`,
+             tenant_id, customer_id, type, points, remaining_points, funding_source,
+             description, idempotency_key, status
+           ) VALUES ($1, $2, 'CREDIT', $3, $3, 'BIRTHDAY_BONUS', $4, $5, 'APPROVED')`,
           [
-            c.tenant_id || null,
+            hqTenantId,
             c.id,
             cfg.bonus_points,
             `Bónus de Aniversário Açaí da Rose (${yearStr})`,

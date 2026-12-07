@@ -123,3 +123,16 @@
   animation-iteration-count: infinite;
   will-change: transform;
 }
+
+/* Proteção global de impressão térmica: garante que nós de impressão jamais fiquem visíveis em tela */
+@media screen {
+  #kitchen-print-mount {
+    display: none !important;
+  }
+}
+
+@media print {
+  body > #kitchen-print-mount {
+    display: block !important;
+  }
+}

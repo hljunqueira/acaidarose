@@ -19,8 +19,28 @@ export default function KitchenOrderPrintModal({
   open,
   onOpenChange,
   order,
-  storeName = 'Açaí da Rose',
+  storeName = '',
 }: KitchenOrderPrintModalProps) {
+  const cleanupPrintMount = React.useCallback(() => {
+    const mount = document.getElementById('kitchen-print-mount')
+    if (mount) mount.remove()
+    const oldIframe = document.getElementById('thermal-print-frame')
+    if (oldIframe) oldIframe.remove()
+  }, [])
+
+  React.useEffect(() => {
+    if (!open) {
+      cleanupPrintMount()
+      return
+    }
+    const onAfterPrint = () => cleanupPrintMount()
+    window.addEventListener('afterprint', onAfterPrint)
+    return () => {
+      window.removeEventListener('afterprint', onAfterPrint)
+      cleanupPrintMount()
+    }
+  }, [open, cleanupPrintMount])
+
   if (!order) return null
 
   const isTable = order.isTableOrder !== false && !!order.tableNumber && String(order.tableNumber).toLowerCase() !== 'balcão' && String(order.tableNumber).toLowerCase() !== 'balcao'
@@ -28,14 +48,12 @@ export default function KitchenOrderPrintModal({
   const items = Array.isArray(order.items) ? order.items : []
   const foodItems = items.filter((it: any) => !it.isBagItem && it.id !== 'bag-item' && it.containerId !== 'saco-transporte')
   const formattedTicket = String(order.orderNumber || 1).padStart(3, '0')
-  const cleanStoreName = getPublicStoreName(null, storeName)
+  const cleanStoreName = storeName ? getPublicStoreName(null, storeName) : ''
   const isTakeawayOrder = order.isTakeaway || order.consumptionType === 'TAKEAWAY'
   const bagQty = typeof order.bagQuantity === 'number' ? order.bagQuantity : (order.needBag ? 1 : 0)
-  const bagTotalFee = order.bagFee ? Number(order.bagFee).toFixed(2) : (bagQty * 0.10).toFixed(2)
+  const bagTotalFee = Number(order.bagFee || 0).toFixed(2)
 
-  // Impressão Térmica Direta via Mount no Body:
-  // Ao clonar o conteúdo diretamente para um elemento filho direto de <body> (#kitchen-print-mount),
-  // eliminamos qualquer interferência de modais, portais Radix, overflow-y ou transforms.
+  // Impressão Térmica Direta via Mount temporário no Body com limpeza garantida em afterprint
   const handlePrint = () => {
     const printEl = document.getElementById('kitchen-order-print')
     if (!printEl) {
@@ -43,50 +61,25 @@ export default function KitchenOrderPrintModal({
       return
     }
 
-    // Limpa qualquer iframe residual antigo
-    const oldIframe = document.getElementById('thermal-print-frame')
-    if (oldIframe) oldIframe.remove()
+    cleanupPrintMount()
 
-    let mount = document.getElementById('kitchen-print-mount')
-    if (!mount) {
-      mount = document.createElement('div')
-      mount.id = 'kitchen-print-mount'
-      document.body.appendChild(mount)
-    }
-
+    const mount = document.createElement('div')
+    mount.id = 'kitchen-print-mount'
+    mount.className = 'hidden print:block'
     mount.innerHTML = printEl.innerHTML
+    document.body.appendChild(mount)
 
-    // Dispara a impressão nativa
+    const cleanAfter = () => {
+      cleanupPrintMount()
+      window.removeEventListener('afterprint', cleanAfter)
+    }
+    window.addEventListener('afterprint', cleanAfter)
+
     window.print()
+
+    // Fallback de limpeza caso o navegador não dispare afterprint
+    setTimeout(cleanAfter, 1500)
   }
-
-  // Sincroniza o mount sempre que o modal estiver aberto
-  React.useEffect(() => {
-    if (!open) {
-      const mount = document.getElementById('kitchen-print-mount')
-      if (mount) mount.remove()
-      return
-    }
-
-    const timer = setTimeout(() => {
-      const printEl = document.getElementById('kitchen-order-print')
-      if (printEl) {
-        let mount = document.getElementById('kitchen-print-mount')
-        if (!mount) {
-          mount = document.createElement('div')
-          mount.id = 'kitchen-print-mount'
-          document.body.appendChild(mount)
-        }
-        mount.innerHTML = printEl.innerHTML
-      }
-    }, 100)
-
-    return () => {
-      clearTimeout(timer)
-      const mount = document.getElementById('kitchen-print-mount')
-      if (mount) mount.remove()
-    }
-  }, [open, order])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

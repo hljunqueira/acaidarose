@@ -58,7 +58,9 @@ export async function GET(request: NextRequest) {
           (SELECT COALESCE(SUM(points_balance), 0)::int FROM loyalty_customers WHERE status = 'ACTIVE') AS total_points,
           (SELECT COUNT(*)::int FROM loyalty_vouchers WHERE status = 'ACTIVE' AND expires_at > NOW()) AS active_vouchers,
           (SELECT COUNT(*)::int FROM loyalty_vouchers WHERE status = 'REDEEMED') AS redeemed_vouchers,
-          (SELECT COALESCE(SUM(cost_amount), 0)::float FROM loyalty_clearing_settlements WHERE status = 'PENDING') AS pending_clearing_eur
+          (SELECT COALESCE(SUM(cost_amount), 0)::float FROM loyalty_clearing_settlements WHERE status = 'PENDING') AS pending_clearing_eur,
+          (SELECT COUNT(*)::int FROM loyalty_clearing_settlements WHERE status = 'NEEDS_COST_REVIEW') AS pending_clearing_review_count,
+          (SELECT COUNT(*)::int FROM loyalty_point_requests WHERE status = 'PENDING') AS pending_point_requests_count
       `),
       query(`
         SELECT r.*, t.name AS tenant_name,
@@ -97,16 +99,25 @@ export async function GET(request: NextRequest) {
         LIMIT 60
       `),
       query(`
-        SELECT s.id, s.cost_amount, s.status, s.settled_at, s.created_at,
+        SELECT s.id, s.issuing_tenant_id, s.redeeming_tenant_id, s.points_covered,
+               s.cost_amount, s.status, s.settled_at, s.created_at,
                v.voucher_code,
+               r.name AS reward_name,
                it.name AS issuing_tenant_name,
                rt.name AS redeeming_tenant_name
         FROM loyalty_clearing_settlements s
         JOIN loyalty_vouchers v ON v.id = s.voucher_id
+        LEFT JOIN loyalty_rewards r ON r.id = v.reward_id
         LEFT JOIN tenants it ON it.id = s.issuing_tenant_id
         LEFT JOIN tenants rt ON rt.id = s.redeeming_tenant_id
-        ORDER BY s.created_at DESC
-        LIMIT 60
+        ORDER BY
+          CASE s.status
+            WHEN 'NEEDS_COST_REVIEW' THEN 0
+            WHEN 'PENDING' THEN 1
+            ELSE 2
+          END ASC,
+          s.created_at DESC
+        LIMIT 120
       `),
       query(`SELECT id, name, city, is_headquarters FROM tenants WHERE deleted_at IS NULL AND active = true ORDER BY is_headquarters DESC, name ASC`),
       query(`

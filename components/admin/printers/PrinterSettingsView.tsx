@@ -110,10 +110,10 @@ export default function PrinterSettingsView({ tenantId }: PrinterSettingsViewPro
   const { getTenant, currentTenant } = useFranchiseStore()
   const activeTenantObj = getTenant ? getTenant(activeTenantId) : currentTenant
   const storeDisplayInfo = useMemo(() => ({
-    name: activeTenantObj?.name || 'Açaí da Rose',
-    nif: (activeTenantObj as any)?.nif || '518 293 847',
-    address: (activeTenantObj as any)?.address || (activeTenantObj as any)?.morada || 'Figueira da Foz, Portugal',
-    phone: (activeTenantObj as any)?.phone || (activeTenantObj as any)?.telefone || '+351 912 345 678',
+    name: activeTenantObj?.name || '',
+    nif: (activeTenantObj as any)?.nif || '',
+    address: (activeTenantObj as any)?.address || (activeTenantObj as any)?.morada || '',
+    phone: (activeTenantObj as any)?.phone || (activeTenantObj as any)?.telefone || '',
   }), [activeTenantObj])
 
   // Pedido demonstrativo para simulação
@@ -559,17 +559,15 @@ export default function PrinterSettingsView({ tenantId }: PrinterSettingsViewPro
         return
       }
 
-      const testPayload = buildTestEscPosReceipt('AÇAÍ DA ROSE', printer.name)
-      const fullPayload =
-        ESC_POS_COMMANDS.INIT +
-        ESC_POS_COMMANDS.CODE_PAGE_WPC1252 +
-        testPayload +
-        ESC_POS_COMMANDS.FEED_4_LINES +
-        ESC_POS_COMMANDS.CUT_FULL
+      const testPayload = buildTestEscPosReceipt(
+        (storeDisplayInfo.name || 'IMPRESSORA').toUpperCase(),
+        printer.name
+      )
 
       const agentRes = await printViaAgent({
+        tenantId: activeTenantId,
         printerName: printer.driverName,
-        rawText: fullPayload,
+        rawText: testPayload,
         copies: 1,
         docName: `Teste - ${printer.name}`,
       })

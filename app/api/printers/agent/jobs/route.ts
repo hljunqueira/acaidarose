@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getTenantByIdOrSlug } from '@/lib/repositories/tenantsRepository'
+import { encodeWin1252 } from '@/lib/printers/escposBuilder'
 import { query } from '@/lib/db/postgres'
 import { recordAgentHeartbeat } from '@/lib/printers/agentHeartbeatStore'
 
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, error: 'Loja não encontrada.' }, { status: 404 })
     }
 
-    const finalBase64 = payloadBase64 || (payloadText ? Buffer.from(payloadText, 'binary').toString('base64') : null)
+    const finalBase64 = payloadBase64 || (payloadText ? encodeWin1252(payloadText).toString('base64') : null)
     const sanitizedText = payloadText ? payloadText.replace(/\0/g, '') : null
 
     // Proteção de Idempotência: Se não for reimpressão forçada, não duplica job do mesmo pedido nos últimos 15 min

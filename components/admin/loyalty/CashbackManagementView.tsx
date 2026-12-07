@@ -18,7 +18,7 @@ import {
 import ConfirmActionDialog from '@/components/ui/ConfirmActionDialog'
 import { ChevronDown, RefreshCw, Trash2, X } from 'lucide-react'
 
-type SubTab = 'SETTINGS' | 'STORES' | 'REWARDS' | 'CAMPAIGNS' | 'CUSTOMERS' | 'VOUCHERS' | 'CLEARING' | 'PUSH'
+type SubTab = 'SETTINGS' | 'STORES' | 'REWARDS' | 'CAMPAIGNS' | 'CUSTOMERS' | 'VOUCHERS' | 'CLEARING' | 'REQUESTS' | 'PUSH'
 
 interface OverviewData {
   stats: {
@@ -28,6 +28,8 @@ interface OverviewData {
     active_vouchers: number
     redeemed_vouchers: number
     pending_clearing_eur: number
+    pending_clearing_review_count?: number
+    pending_point_requests_count?: number
   }
   referral: {
     enabled: boolean
@@ -103,6 +105,7 @@ interface OverviewData {
     name: string
     description: string | null
     points_cost: number
+    clearing_cost_eur?: number | null
     category: string
     image_url: string | null
     tenant_id: string | null
@@ -156,11 +159,15 @@ interface OverviewData {
   }>
   clearing: Array<{
     id: string
+    issuing_tenant_id?: string | null
+    redeeming_tenant_id?: string | null
+    points_covered?: number
     cost_amount: number
     status: string
     settled_at: string | null
     created_at: string
     voucher_code: string
+    reward_name?: string | null
     issuing_tenant_name: string | null
     redeeming_tenant_name: string | null
   }>
@@ -198,6 +205,7 @@ export default function CashbackManagementView() {
   const [rewardName, setRewardName] = useState('')
   const [rewardDesc, setRewardDesc] = useState('')
   const [rewardPoints, setRewardPoints] = useState('')
+  const [rewardClearingCost, setRewardClearingCost] = useState('')
   const [rewardCategory, setRewardCategory] = useState('COPOS')
   const [rewardTenantId, setRewardTenantId] = useState('')
   const [savingReward, setSavingReward] = useState(false)
@@ -317,11 +325,20 @@ export default function CashbackManagementView() {
     name: '',
     description: '',
     points_cost: '',
+    clearing_cost_eur: '',
     category: 'COPOS',
     tenant_id: '',
     image_url: '',
   })
   const [savingEditReward, setSavingEditReward] = useState(false)
+
+  // Point Requests (Loja -> Matriz) & Clearing B2B inline cost review
+  const [pointRequests, setPointRequests] = useState<any[]>([])
+  const [requestStoreFilter, setRequestStoreFilter] = useState('')
+  const [requestStatusFilter, setRequestStatusFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL')
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null)
+  const [clearingCostDrafts, setClearingCostDrafts] = useState<Record<string, string>>({})
+  const [savingClearingId, setSavingClearingId] = useState<string | null>(null)
 
   // Edit Campaign modal
   const [editingCampaign, setEditingCampaign] = useState<OverviewData['campaigns'][number] | null>(null)
@@ -392,78 +409,22 @@ export default function CashbackManagementView() {
           : []
       )
       setFaqItems(
-        Array.isArray(json?.content_config?.faq) && json.content_config.faq.length > 0
-          ? json.content_config.faq
-          : [
-            {
-              id: 'faq-1',
-              question: 'Qual a validade dos pontos e vouchers?',
-              answer:
-                'Os pontos acumulados não expiram enquanto a conta estiver ativa. Após trocar pontos por um prémio, o voucher gerado tem validade de 24 horas para apresentação ao balcão.',
-            },
-            {
-              id: 'faq-2',
-              question: 'Como ganho pontos nas compras?',
-              answer:
-                'Mostra o teu código QR de Cashback no balcão ao pagar o teu pedido. Por cada euro em compras elegíveis acumulas pontos automaticamente.',
-            },
-            {
-              id: 'faq-3',
-              question: 'Como resgatar um prémio?',
-              answer:
-                'Na aba Prémios, escolhe um prémio disponível para o teu saldo, toca em Trocar Pontos e apresenta o voucher gerado ao colaborador no balcão.',
-            },
-          ]
+        Array.isArray(json?.content_config?.faq) ? json.content_config.faq : []
       )
       setTermsText(
-        typeof json?.content_config?.terms_text === 'string' &&
-          json.content_config.terms_text.trim().length > 0
-          ? json.content_config.terms_text
-          : [
-              'Bem-vindo ao programa oficial de fidelidade Açaí da Rose. Ao criar a tua conta e utilizar a nossa aplicação, concordas com as regras abaixo.',
-              '',
-              '1. Acumulação de Pontos',
-              'Os pontos são acumulados nas tuas compras nas lojas físicas Açaí da Rose participantes em Portugal. A regra base atribui pontos por cada euro gasto, podendo existir campanhas promocionais temporárias com multiplicadores.',
-              '',
-              '2. Identificação no Balcão',
-              'Para somar pontos, apresenta o teu QR Code dinâmico ou indica o teu número de telemóvel ao operador de caixa antes da finalização do pagamento.',
-              '',
-              '3. Resgate de Prémios e Vouchers',
-              'Os pontos acumulados podem ser trocados por prémios disponíveis no catálogo da app. Após o resgate, é gerado um voucher válido por 24 horas. Caso o voucher não seja utilizado dentro deste prazo, os pontos são devolvidos automaticamente para a tua conta.',
-              '',
-              '4. Validade e Transferência',
-              'Os pontos são pessoais, intransferíveis e não convertíveis em dinheiro. Contas inativas por mais de 12 meses consecutivos podem ter os pontos expirados mediante aviso prévio.',
-              '',
-              '5. Programa Convidar Amigos',
-              'Quando ativo, ao partilhar o teu código de convite com novos clientes, ambos recebem bónus de pontos assim que o convidado completar o registo e realizar a primeira compra elegível.',
-              '',
-              '6. Cancelamento e Modificações',
-              'A Açaí da Rose reserva-se o direito de atualizar o catálogo de prémios ou alterar estes termos mediante aviso prévio razoável na aplicação. Podes cancelar a tua conta a qualquer momento na secção Perfil.',
-            ].join('\n')
+        typeof json?.content_config?.terms_text === 'string' ? json.content_config.terms_text : ''
       )
       setPrivacyText(
-        typeof json?.content_config?.privacy_text === 'string' &&
-          json.content_config.privacy_text.trim().length > 0
-          ? json.content_config.privacy_text
-          : [
-              'A Açaí da Rose valoriza a tua privacidade e protege os teus dados pessoais em conformidade com o Regulamento Geral sobre a Proteção de Dados (RGPD) em vigor em Portugal e na União Europeia.',
-              '',
-              '1. Dados Recolhidos',
-              'Recolhemos apenas os dados estritamente necessários para a gestão da tua conta de fidelidade: nome completo, @utilizador, número de telemóvel, email (opcional), NIF (opcional para faturação), data de nascimento (opcional para oferta de aniversário) e histórico de pontos e vouchers.',
-              '',
-              '2. Finalidade do Tratamento',
-              'Os teus dados são utilizados exclusivamente para: (a) gerir a tua conta e saldo de pontos; (b) validar vouchers de resgate nas nossas lojas; (c) identificar a loja mais próxima quando autorizas a localização; e (d) enviar notificações de pontos ou ofertas se consentires expressamente.',
-              '',
-              '3. Segurança e Armazenamento',
-              'As palavras-passe são armazenadas com encriptação bcrypt irreversível. Os tokens de sessão ficam guardados no cofre seguro do teu dispositivo (Keychain no iOS / Keystore no Android). Nunca vendemos nem partilhamos os teus dados com terceiros para fins comerciais.',
-              '',
-              '4. Os Teus Direitos (RGPD)',
-              'Podes a qualquer momento aceder, retificar os teus dados em Perfil → Editar Dados, revogar consentimentos de notificações ou solicitar a portabilidade dos teus dados.',
-              '',
-              '5. Direito ao Esquecimento (Eliminação)',
-              'Podes eliminar integralmente a tua conta a qualquer momento diretamente na app (Perfil → Eliminar Minha Conta) com remoção e anonimização imediata dos teus registos identificáveis.',
-            ].join('\n')
+        typeof json?.content_config?.privacy_text === 'string' ? json.content_config.privacy_text : ''
       )
+      authFetch('/api/loyalty/point-requests')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((prJson) => {
+          if (Array.isArray(prJson?.requests)) {
+            setPointRequests(prJson.requests)
+          }
+        })
+        .catch(() => {})
       const savedScenes = Array.isArray(json?.presentation_config?.scenes)
         ? json.presentation_config.scenes
         : []
@@ -614,9 +575,9 @@ export default function CashbackManagementView() {
 
   const suggestPointsFromPrice = (price: number): number => {
     const safePrice = Number(price) || 0
-    if (safePrice <= 0) return 100
-    // 20 pontos por 1 € (equivalente a 5% de retorno em cashback; ex: 6,50 € -> 130 pts)
-    return Math.max(10, Math.round(safePrice * 20))
+    const rate = Number(pointsPerEuro) > 0 ? Number(pointsPerEuro) : 1
+    if (safePrice <= 0) return Math.max(10, Math.round(rate * 10))
+    return Math.max(10, Math.round(safePrice * rate * 10))
   }
 
   const inferRewardCategory = (name: string, weightGrams?: number | null): string => {
@@ -647,7 +608,7 @@ export default function CashbackManagementView() {
     setRewardCategory(inferRewardCategory(product.name, product.weight_grams))
     setRewardImageUrl(product.image_url || null)
     setRewardSuggestedHint(
-      `Preço no cardápio: ${Number(product.preco_base).toFixed(2).replace('.', ',')} € — sugestão: ${suggested} pts (20 pts/€). Pode ajustar antes de adicionar.`
+      `Preço no cardápio: ${Number(product.preco_base).toFixed(2).replace('.', ',')} € — sugestão: ${suggested} pts (baseado em ${pointsPerEuro} pt/€). Pode ajustar antes de adicionar.`
     )
   }
 
@@ -667,6 +628,7 @@ export default function CashbackManagementView() {
           name: rewardName.trim(),
           description: rewardDesc.trim() || null,
           points_cost: Number(rewardPoints),
+          clearing_cost_eur: rewardClearingCost.trim() !== '' ? Number(rewardClearingCost.replace(',', '.')) : null,
           category: rewardCategory,
           image_url: rewardImageUrl || null,
           tenant_id: rewardTenantId || null,
@@ -684,6 +646,7 @@ export default function CashbackManagementView() {
       setRewardName('')
       setRewardDesc('')
       setRewardPoints('')
+      setRewardClearingCost('')
       setRewardTenantId('')
       await loadData()
     } finally {
@@ -807,17 +770,82 @@ export default function CashbackManagementView() {
     }
   }
 
-  const handleSettleClearing = async (id: string) => {
-    const res = await authFetch('/api/loyalty/admin/clearing', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
-    })
-    if (res.ok) {
-      toast.success('Compensação marcada como liquidada em royalties.')
+  const handleSettleClearing = async (id: string, explicitCost?: string) => {
+    setSavingClearingId(id)
+    try {
+      const payload: Record<string, any> = { id, action: 'SETTLE' }
+      if (explicitCost !== undefined && explicitCost.trim() !== '') {
+        payload.cost_amount = Number(explicitCost.replace(',', '.'))
+      }
+      const res = await authFetch('/api/loyalty/admin/clearing', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const json = await res.json()
+      if (res.ok) {
+        toast.success('Compensação marcada como liquidada em royalties.')
+        await loadData()
+      } else {
+        toast.error(json?.error || 'Erro ao liquidar compensação.')
+      }
+    } finally {
+      setSavingClearingId(null)
+    }
+  }
+
+  const handleUpdateClearingCost = async (id: string) => {
+    const raw = (clearingCostDrafts[id] || '').trim()
+    const num = Number(raw.replace(',', '.'))
+    if (!Number.isFinite(num) || num <= 0) {
+      toast.error('Indica um valor de compensação (€) maior que 0.')
+      return
+    }
+    setSavingClearingId(id)
+    try {
+      const res = await authFetch('/api/loyalty/admin/clearing', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action: 'UPDATE_COST', cost_amount: num }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        toast.error(json?.error || 'Erro ao definir valor de compensação.')
+        return
+      }
+      toast.success('Valor B2B definido e pronto para liquidação.')
+      setClearingCostDrafts((prev) => {
+        const next = { ...prev }
+        delete next[id]
+        return next
+      })
       await loadData()
-    } else {
-      toast.error('Erro ao liquidar compensação.')
+    } finally {
+      setSavingClearingId(null)
+    }
+  }
+
+  const handleReviewPointRequest = async (id: string, action: 'APPROVE' | 'REJECT') => {
+    setProcessingRequestId(id)
+    try {
+      const res = await authFetch('/api/loyalty/point-requests', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, action }),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        toast.error(json?.error || 'Erro ao processar solicitação.')
+        return
+      }
+      toast.success(
+        action === 'APPROVE'
+          ? 'Solicitação aprovada e pontos creditados ao cliente.'
+          : 'Solicitação rejeitada.'
+      )
+      await loadData()
+    } finally {
+      setProcessingRequestId(null)
     }
   }
 
@@ -1445,6 +1473,7 @@ export default function CashbackManagementView() {
       name: r.name || '',
       description: r.description || '',
       points_cost: String(r.points_cost || ''),
+      clearing_cost_eur: r.clearing_cost_eur != null ? String(r.clearing_cost_eur) : '',
       category: r.category || 'COPOS',
       tenant_id: r.tenant_id || '',
       image_url: r.image_url || '',
@@ -1464,6 +1493,10 @@ export default function CashbackManagementView() {
           name: editRewardForm.name.trim(),
           description: editRewardForm.description.trim() || null,
           points_cost: Number(editRewardForm.points_cost),
+          clearing_cost_eur:
+            editRewardForm.clearing_cost_eur.trim() !== ''
+              ? Number(editRewardForm.clearing_cost_eur.replace(',', '.'))
+              : null,
           category: editRewardForm.category,
           tenant_id: editRewardForm.tenant_id || null,
           image_url: editRewardForm.image_url.trim() || null,
@@ -1609,6 +1642,11 @@ export default function CashbackManagementView() {
     }
   }
 
+  const pendingRequestsCount = pointRequests.filter((r) => r.status === 'PENDING').length
+  const pendingClearingCount = (data?.clearing || []).filter(
+    (s) => s.status === 'PENDING' || s.status === 'NEEDS_COST_REVIEW'
+  ).length
+
   const tabs: Array<{ id: SubTab; label: string }> = [
     { id: 'SETTINGS', label: 'Regras & Indicação' },
     { id: 'STORES', label: 'Lojas / Franquias' },
@@ -1616,6 +1654,14 @@ export default function CashbackManagementView() {
     { id: 'CAMPAIGNS', label: 'Campanhas & Destaques' },
     { id: 'CUSTOMERS', label: 'Clientes' },
     { id: 'VOUCHERS', label: 'Vouchers' },
+    {
+      id: 'CLEARING',
+      label: pendingClearingCount > 0 ? `Compensação B2B (${pendingClearingCount})` : 'Compensação B2B',
+    },
+    {
+      id: 'REQUESTS',
+      label: pendingRequestsCount > 0 ? `Solicitações (${pendingRequestsCount})` : 'Solicitações',
+    },
     { id: 'PUSH', label: 'Notificações Push' },
   ]
 
@@ -2416,7 +2462,7 @@ export default function CashbackManagementView() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-              <div className="md:col-span-6">
+              <div className="md:col-span-4">
                 <label className="block text-[11px] font-bold text-purple-900/80 dark:text-purple-200/80 mb-1">
                   Descrição (opcional)
                 </label>
@@ -2429,6 +2475,21 @@ export default function CashbackManagementView() {
                   value={rewardDesc}
                   onChange={(e) => setRewardDesc(e.target.value)}
                   className="rounded-xl border-purple-200 dark:border-white/15"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-[11px] font-bold text-purple-900/80 dark:text-purple-200/80 mb-1">
+                  Compensação B2B (€)
+                </label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  placeholder="Ex: 1.80"
+                  value={rewardClearingCost}
+                  onChange={(e) => setRewardClearingCost(e.target.value)}
+                  className="rounded-xl border-purple-200 dark:border-white/15 font-mono"
                 />
               </div>
 
@@ -2499,6 +2560,7 @@ export default function CashbackManagementView() {
                   <th className="p-3.5 font-bold">Produto</th>
                   <th className="p-3.5 font-bold">Lojas</th>
                   <th className="p-3.5 font-bold">Pontos</th>
+                  <th className="p-3.5 font-bold">CMV B2B</th>
                   <th className="p-3.5 font-bold">Resgates</th>
                   <th className="p-3.5 font-bold">Ativo/Inativo</th>
                   <th className="p-3.5 font-bold text-right">Ações</th>
@@ -2531,6 +2593,11 @@ export default function CashbackManagementView() {
                     </td>
                     <td className="p-3.5 font-black font-mono text-purple-700 dark:text-pink-400">
                       {r.points_cost} pts
+                    </td>
+                    <td className="p-3.5 font-mono text-xs text-purple-900/80 dark:text-purple-200/80">
+                      {r.clearing_cost_eur != null
+                        ? `${Number(r.clearing_cost_eur).toFixed(2).replace('.', ',')} €`
+                        : 'A definir'}
                     </td>
                     <td className="p-3.5 font-mono text-purple-900/80 dark:text-purple-200/80">
                       {r.total_redemptions}
@@ -3351,63 +3418,289 @@ export default function CashbackManagementView() {
         </Card>
       )}
 
-      {/* ABA 6: CLEARING B2B */}
-      {subTab === 'CLEARING' && (
-        <Card className="rounded-3xl border border-purple-150 dark:border-white/15 bg-white dark:bg-[#160228] overflow-x-auto shadow-xs">
-          <table className="w-full text-sm">
-            <thead className="bg-purple-50/60 dark:bg-white/5 text-left text-xs uppercase text-purple-700/80 dark:text-purple-300/70">
-              <tr>
-                <th className="p-3.5 font-bold">Voucher</th>
-                <th className="p-3.5 font-bold">Loja Emissora</th>
-                <th className="p-3.5 font-bold">Loja de Resgate</th>
-                <th className="p-3.5 font-bold">Valor CMV</th>
-                <th className="p-3.5 font-bold">Estado</th>
-                <th className="p-3.5 font-bold text-right">Ação</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-purple-100 dark:divide-white/10">
-              {(data?.clearing || []).map((s) => (
-                <tr key={s.id}>
-                  <td className="p-3.5 font-mono text-xs">{s.voucher_code}</td>
-                  <td className="p-3.5">{s.issuing_tenant_name || '—'}</td>
-                  <td className="p-3.5">{s.redeeming_tenant_name || '—'}</td>
-                  <td className="p-3.5 font-black font-mono">
-                    {Number(s.cost_amount).toFixed(2).replace('.', ',')} €
-                  </td>
-                  <td className="p-3.5">
-                    <Badge variant={s.status === 'PENDING' ? 'destructive' : 'secondary'}>
-                      {s.status === 'PENDING' ? 'Pendente' : 'Liquidado'}
-                    </Badge>
-                  </td>
-                  <td className="p-3.5 text-right">
-                    {s.status === 'PENDING' ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleSettleClearing(s.id)}
-                        className="h-8 px-3 text-xs font-bold rounded-xl border-purple-200 dark:border-white/15 cursor-pointer"
-                      >
-                        Liquidar
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-purple-700/60 dark:text-purple-200/50">
-                        {s.settled_at ? new Date(s.settled_at).toLocaleDateString('pt-PT') : 'OK'}
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {!loading && (data?.clearing || []).length === 0 && (
-                <tr>
-                  <td colSpan={6} className="p-6 text-center text-purple-700/70 dark:text-purple-200/60">
-                    Sem acertos entre lojas registados.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </Card>
-      )}
+      {/* ABA 6: COMPENSAÇÃO B2B INTERLOJAS (CLEARING FIFO) */}
+      {subTab === 'CLEARING' && (() => {
+        const settlements = data?.clearing || []
+        const byStore = new Map<string, { name: string; toReceive: number; toPay: number }>()
+        for (const s of settlements) {
+          if (s.status !== 'PENDING') continue
+          const amt = Number(s.cost_amount) || 0
+          if (s.issuing_tenant_name) {
+            const cur = byStore.get(s.issuing_tenant_name) || { name: s.issuing_tenant_name, toReceive: 0, toPay: 0 }
+            cur.toPay += amt
+            byStore.set(s.issuing_tenant_name, cur)
+          }
+          if (s.redeeming_tenant_name) {
+            const cur = byStore.get(s.redeeming_tenant_name) || { name: s.redeeming_tenant_name, toReceive: 0, toPay: 0 }
+            cur.toReceive += amt
+            byStore.set(s.redeeming_tenant_name, cur)
+          }
+        }
+        const storeBalances = Array.from(byStore.values())
+        return (
+          <div className="space-y-5">
+            {storeBalances.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {storeBalances.map((sb) => {
+                  const net = sb.toReceive - sb.toPay
+                  return (
+                    <Card key={sb.name} className="p-4 rounded-2xl border border-purple-150 dark:border-white/15 bg-white dark:bg-[#160228] shadow-xs">
+                      <div className="text-xs font-bold text-purple-700/80 dark:text-purple-300/80 truncate">{sb.name}</div>
+                      <div className={`text-xl font-black font-mono mt-1 ${net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+                        {net >= 0 ? '+' : ''}{net.toFixed(2).replace('.', ',')} €
+                      </div>
+                      <div className="text-[11px] text-purple-700/70 dark:text-purple-200/70 mt-1 flex justify-between">
+                        <span>A receber: {sb.toReceive.toFixed(2).replace('.', ',')} €</span>
+                        <span>A pagar: {sb.toPay.toFixed(2).replace('.', ',')} €</span>
+                      </div>
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
+
+            <Card className="rounded-3xl border border-purple-150 dark:border-white/15 bg-white dark:bg-[#160228] overflow-x-auto shadow-xs">
+              <div className="p-4 border-b border-purple-100 dark:border-white/10">
+                <h2 className="text-sm font-black text-purple-950 dark:text-white">
+                  Compensação B2B Interlojas (Rastreio FIFO por Origem dos Pontos)
+                </h2>
+                <p className="text-xs text-purple-700/80 dark:text-purple-200/70 mt-0.5">
+                  Quando um cliente acumula pontos numa unidade e resgata noutra, a loja emissora compensa a loja que entregou o prémio proporcionalmente aos pontos consumidos.
+                </p>
+              </div>
+              <table className="w-full text-sm">
+                <thead className="bg-purple-50/60 dark:bg-white/5 text-left text-xs uppercase text-purple-700/80 dark:text-purple-300/70">
+                  <tr>
+                    <th className="p-3.5 font-bold">Voucher / Prémio</th>
+                    <th className="p-3.5 font-bold">Origem dos Pontos</th>
+                    <th className="p-3.5 font-bold">Entrega do Prémio</th>
+                    <th className="p-3.5 font-bold">Pontos</th>
+                    <th className="p-3.5 font-bold">Valor CMV</th>
+                    <th className="p-3.5 font-bold">Estado</th>
+                    <th className="p-3.5 font-bold text-right">Ação</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-purple-100 dark:divide-white/10">
+                  {settlements.map((s) => (
+                    <tr key={s.id}>
+                      <td className="p-3.5">
+                        <div className="font-mono text-xs font-bold">{s.voucher_code}</div>
+                        {s.reward_name && (
+                          <div className="text-[11px] text-purple-700/70 dark:text-purple-200/70">{s.reward_name}</div>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-xs">{s.issuing_tenant_name || '—'}</td>
+                      <td className="p-3.5 text-xs">{s.redeeming_tenant_name || '—'}</td>
+                      <td className="p-3.5 font-mono text-xs">{s.points_covered ?? 0} pts</td>
+                      <td className="p-3.5 font-black font-mono">
+                        {s.status === 'NEEDS_COST_REVIEW' ? (
+                          <div className="flex items-center gap-1.5">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min={0.01}
+                              placeholder="€"
+                              value={clearingCostDrafts[s.id] ?? ''}
+                              onChange={(e) =>
+                                setClearingCostDrafts((prev) => ({ ...prev, [s.id]: e.target.value }))
+                              }
+                              className="h-8 w-24 text-xs font-mono rounded-lg border-amber-300"
+                            />
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={savingClearingId === s.id}
+                              onClick={() => handleUpdateClearingCost(s.id)}
+                              className="h-8 px-2 text-xs font-bold rounded-lg cursor-pointer"
+                            >
+                              Definir
+                            </Button>
+                          </div>
+                        ) : (
+                          `${Number(s.cost_amount).toFixed(2).replace('.', ',')} €`
+                        )}
+                      </td>
+                      <td className="p-3.5">
+                        {s.status === 'NEEDS_COST_REVIEW' ? (
+                          <Badge className="bg-amber-100 text-amber-800 border-0">Definir CMV</Badge>
+                        ) : s.status === 'PENDING' ? (
+                          <Badge variant="destructive">Pendente</Badge>
+                        ) : (
+                          <Badge variant="secondary">Liquidado</Badge>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-right">
+                        {s.status === 'PENDING' ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={savingClearingId === s.id}
+                            onClick={() => handleSettleClearing(s.id)}
+                            className="h-8 px-3 text-xs font-bold rounded-xl border-purple-200 dark:border-white/15 cursor-pointer"
+                          >
+                            Liquidar
+                          </Button>
+                        ) : s.status === 'NEEDS_COST_REVIEW' ? (
+                          <span className="text-[11px] text-amber-700 font-semibold">
+                            Aguarda CMV
+                          </span>
+                        ) : (
+                          <span className="text-xs text-purple-700/60 dark:text-purple-200/50">
+                            {s.settled_at ? new Date(s.settled_at).toLocaleDateString('pt-PT') : 'OK'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {!loading && settlements.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-6 text-center text-purple-700/70 dark:text-purple-200/60">
+                        Sem acertos entre lojas registados.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </Card>
+          </div>
+        )
+      })()}
+
+      {/* ABA 7: SOLICITAÇÕES DE PONTOS DAS LOJAS -> MATRIZ */}
+      {subTab === 'REQUESTS' && (() => {
+        const filteredReqs = pointRequests.filter((r) => {
+          if (requestStoreFilter && r.tenant_id !== requestStoreFilter) return false
+          if (requestStatusFilter !== 'ALL' && r.status !== requestStatusFilter) return false
+          return true
+        })
+        return (
+          <div className="space-y-4">
+            <Card className="p-4 rounded-2xl border border-purple-150 dark:border-white/15 bg-white dark:bg-[#160228] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-black text-purple-950 dark:text-white">
+                  Solicitações de Pontos das Lojas
+                </h2>
+                <p className="text-xs text-purple-700/80 dark:text-purple-200/70">
+                  Cada loja envia solicitações isoladas da sua unidade. Ao aprovar, os pontos são creditados com origem na loja solicitante.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={requestStoreFilter}
+                  onChange={(e) => setRequestStoreFilter(e.target.value)}
+                  className="h-9 rounded-xl border border-purple-200 dark:border-white/15 bg-white dark:bg-[#12061d] px-3 text-xs font-bold text-purple-950 dark:text-white"
+                >
+                  <option value="">Todas as Lojas</option>
+                  {(data?.tenants || []).map((t) => (
+                    <option key={t.id} value={t.id}>{t.name}</option>
+                  ))}
+                </select>
+                <select
+                  value={requestStatusFilter}
+                  onChange={(e) => setRequestStatusFilter(e.target.value as any)}
+                  className="h-9 rounded-xl border border-purple-200 dark:border-white/15 bg-white dark:bg-[#12061d] px-3 text-xs font-bold text-purple-950 dark:text-white"
+                >
+                  <option value="ALL">Todos os Estados</option>
+                  <option value="PENDING">Pendentes</option>
+                  <option value="APPROVED">Aprovadas</option>
+                  <option value="REJECTED">Rejeitadas</option>
+                </select>
+              </div>
+            </Card>
+
+            <Card className="rounded-3xl border border-purple-150 dark:border-white/15 bg-white dark:bg-[#160228] overflow-x-auto shadow-xs">
+              <table className="w-full text-sm">
+                <thead className="bg-purple-50/60 dark:bg-white/5 text-left text-xs uppercase text-purple-700/80 dark:text-purple-300/70">
+                  <tr>
+                    <th className="p-3.5 font-bold">Data</th>
+                    <th className="p-3.5 font-bold">Loja Solicitante</th>
+                    <th className="p-3.5 font-bold">Cliente</th>
+                    <th className="p-3.5 font-bold">Pontos</th>
+                    <th className="p-3.5 font-bold">Motivo / Ref</th>
+                    <th className="p-3.5 font-bold">Estado</th>
+                    <th className="p-3.5 font-bold text-right">Decisão</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-purple-100 dark:divide-white/10">
+                  {filteredReqs.map((r) => (
+                    <tr key={r.id}>
+                      <td className="p-3.5 text-xs text-purple-700/70 dark:text-purple-200/70 whitespace-nowrap">
+                        {new Date(r.created_at).toLocaleString('pt-PT', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </td>
+                      <td className="p-3.5 text-xs font-bold">{r.tenant_name || '—'}</td>
+                      <td className="p-3.5">
+                        <div className="font-bold text-xs">{r.customer_name}</div>
+                        <div className="text-[11px] text-purple-700/70 dark:text-purple-200/70">
+                          {r.customer_username} • {r.customer_phone}
+                        </div>
+                      </td>
+                      <td className="p-3.5 font-black font-mono text-purple-700 dark:text-pink-400 whitespace-nowrap">
+                        +{r.points_delta} pts
+                      </td>
+                      <td className="p-3.5 text-xs max-w-xs">
+                        {r.order_reference && (
+                          <span className="inline-block font-mono bg-purple-50 dark:bg-white/10 px-1.5 py-0.5 rounded mr-1">
+                            {r.order_reference}
+                          </span>
+                        )}
+                        <span>{r.reason}</span>
+                      </td>
+                      <td className="p-3.5">
+                        {r.status === 'PENDING' ? (
+                          <Badge className="bg-amber-100 text-amber-800 border-0">Pendente</Badge>
+                        ) : r.status === 'APPROVED' ? (
+                          <Badge className="bg-emerald-100 text-emerald-800 border-0">Aprovada</Badge>
+                        ) : (
+                          <Badge variant="destructive">Rejeitada</Badge>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-right whitespace-nowrap">
+                        {r.status === 'PENDING' ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button
+                              size="sm"
+                              disabled={processingRequestId === r.id}
+                              onClick={() => handleReviewPointRequest(r.id, 'APPROVE')}
+                              className="h-8 px-3 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                            >
+                              Aprovar
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={processingRequestId === r.id}
+                              onClick={() => handleReviewPointRequest(r.id, 'REJECT')}
+                              className="h-8 px-3 text-xs font-bold rounded-xl border-rose-200 text-rose-700 hover:bg-rose-50 cursor-pointer"
+                            >
+                              Rejeitar
+                            </Button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-purple-700/60 dark:text-purple-200/50">
+                            {r.reviewed_by_name || 'Analisada'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {!loading && filteredReqs.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-6 text-center text-purple-700/70 dark:text-purple-200/60">
+                        Sem solicitações de pontos com os filtros selecionados.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </Card>
+          </div>
+        )
+      })()}
 
       {/* ABA 7: NOTIFICAÇÕES PUSH */}
       {subTab === 'PUSH' && (
@@ -3925,6 +4218,20 @@ export default function CashbackManagementView() {
                   value={editRewardForm.points_cost}
                   onChange={(e) => setEditRewardForm((p) => ({ ...p, points_cost: e.target.value }))}
                   required
+                  className="rounded-xl border-purple-200 dark:border-white/15 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-purple-900/80 dark:text-purple-200/80 mb-1">
+                  Compensação B2B / CMV (€)
+                </label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  placeholder="Ex: 1.80"
+                  value={editRewardForm.clearing_cost_eur}
+                  onChange={(e) => setEditRewardForm((p) => ({ ...p, clearing_cost_eur: e.target.value }))}
                   className="rounded-xl border-purple-200 dark:border-white/15 font-mono"
                 />
               </div>

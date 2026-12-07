@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
-import { getAuthUser, hasRole } from '@/lib/api/authGuard';
+import { getAuthUser, getAuthorizedTenantId, hasRole } from '@/lib/api/authGuard';
 import { notifyLoyaltyCustomer } from '@/lib/services/expoPush';
 
 export const dynamic = 'force-dynamic';
@@ -16,17 +16,18 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { voucher_code, tenant_id, order_id, cashier_user_id } = body;
+    const { voucher_code, tenant_id: requestedTenantId, order_id } = body;
+    const effectiveTenantId = getAuthorizedTenantId(user, requestedTenantId);
 
-    if (!voucher_code || !tenant_id) {
+    if (!voucher_code || !effectiveTenantId) {
       return NextResponse.json(
-        { error: 'Código do voucher e ID da loja (tenant_id) são obrigatórios.' },
+        { error: 'Código do voucher e loja autorizada são obrigatórios.' },
         { status: 400 }
       );
     }
 
     const storesCfg = await loyaltyRepository.getEnabledStoresConfig();
-    if ((storesCfg.disabled_tenant_ids || []).includes(tenant_id)) {
+    if ((storesCfg.disabled_tenant_ids || []).includes(effectiveTenantId)) {
       return NextResponse.json(
         { error: 'Esta loja não participa do programa de Cashback.' },
         { status: 403 }
@@ -35,9 +36,9 @@ export async function POST(request: NextRequest) {
 
     const result = await loyaltyRepository.redeemVoucherInPDV({
       voucher_code,
-      tenant_id,
+      tenant_id: effectiveTenantId,
       order_id,
-      cashier_user_id: cashier_user_id || user?.id,
+      cashier_user_id: user?.id,
     });
 
     if (result.customerId) {

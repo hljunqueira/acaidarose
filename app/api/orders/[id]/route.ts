@@ -31,14 +31,27 @@ export async function PUT(
     const { id } = await params
     const body = await request.json()
     const user = await getAuthUser(request)
-    const authorName = user?.name || body.authorName || 'Operador Loja'
-    const authorRole = user?.role || body.authorRole || 'TENANT_ADMIN'
+    if (!user) {
+      return errorResponse('Autenticação obrigatória para alterar pedidos', 401)
+    }
+
+    const existingOrder = await getOrderById(id)
+    if (!existingOrder) {
+      return errorResponse('Comanda não encontrada', 404)
+    }
+
+    // 🛡️ Segurança Franqueadora: Franqueado não pode alterar pedidos de outra loja nem o preço base arbitrariamente
+    const isMaster = user.role === 'SUPER_ADMIN' || user.role === 'FRANCHISOR_ADMIN'
+    if (!isMaster && user.tenantId && existingOrder.tenantId && existingOrder.tenantId !== user.tenantId) {
+      return errorResponse('Sem permissão para alterar pedidos de outra loja', 403)
+    }
+
+    const authorName = user.name
+    const authorRole = user.role
 
     const tableNum = body.tableNumber !== undefined ? (parseInt(String(body.tableNumber), 10) || null) : undefined
     
-    // 🛡️ Segurança Franqueadora: Franqueado não pode alterar o preço base arbitrariamente
     // Apenas SUPER_ADMIN ou FRANCHISOR_ADMIN podem sobrescrever total diretamente
-    const isMaster = user?.role === 'SUPER_ADMIN' || user?.role === 'FRANCHISOR_ADMIN'
     const totalVal = isMaster && body.total !== undefined ? Number(body.total) : undefined
 
     const itemsJson = body.items !== undefined ? JSON.stringify(body.items) : null
@@ -103,6 +116,15 @@ export async function PUT(
       })
     } catch {}
 
+    if (body.status === 'CANCELLED') {
+      try {
+        const { loyaltyRepository } = await import('@/lib/repositories/loyaltyRepository')
+        await loyaltyRepository.reverseOrderLoyaltyPoints(id, notesVal || 'Pedido cancelado')
+      } catch (e) {
+        console.warn('[Loyalty Reversal] Falha ao estornar pontos no cancelamento:', e)
+      }
+    }
+
     // O fluxo automático de impressão ocorre estritamente quando o pedido entra em preparação ou tem pagamento confirmado.
     // Movimentações operacionais subsequentes (Pronto/Chamada na TV ou Finalização/Entregue) NUNCA disparam impressão.
     const isFinishingOrCalling = body.status === 'READY' || body.status === 'COMPLETED' || body.status === 'CALLED'
@@ -136,6 +158,15 @@ export async function DELETE(
   try {
     const { id } = await params
     const user = await getAuthUser(request)
+    if (!user) {
+      return errorResponse('Autenticação obrigatória para cancelar/excluir pedidos', 401)
+    }
+
+    const existing = await getOrderById(id)
+    const isMaster = user.role === 'SUPER_ADMIN' || user.role === 'FRANCHISOR_ADMIN'
+    if (existing && !isMaster && user.tenantId && existing.tenantId && existing.tenantId !== user.tenantId) {
+      return errorResponse('Sem permissão para cancelar pedidos de outra loja', 403)
+    }
 
     let cancelReason = 'Cancelado pelo operador'
     let isPermanent = false
@@ -145,11 +176,19 @@ export async function DELETE(
       if (body?.permanent || body?.delete) isPermanent = true
     } catch {}
 
-    const authorName = user?.name || 'Henrique Linhares Junqueira'
-    const authorRole = user?.role || 'ADMIN'
+    const authorName = user.name
+    const authorRole = user.role
 
     if (isPermanent) {
-      const existing = await getOrderById(id)
+      if (!isMaster) {
+        return errorResponse('Exclusão permanente restrita à Franqueadora Master', 403)
+      }
+      try {
+        const { loyaltyRepository } = await import('@/lib/repositories/loyaltyRepository')
+        await loyaltyRepository.reverseOrderLoyaltyPoints(id, 'Comanda excluída definitivamente')
+      } catch (e) {
+        console.warn('[Loyalty Reversal] Falha ao estornar pontos na exclusão:', e)
+      }
       await query(`DELETE FROM orders WHERE id::text = $1`, [id])
 
       try {
@@ -171,6 +210,12 @@ export async function DELETE(
     }
 
     const order = await cancelOrder(id, cancelReason, user)
+    try {
+      const { loyaltyRepository } = await import('@/lib/repositories/loyaltyRepository')
+      await loyaltyRepository.reverseOrderLoyaltyPoints(id, cancelReason)
+    } catch (e) {
+      console.warn('[Loyalty Reversal] Falha ao estornar pontos no cancelamento:', e)
+    }
     if (!order) {
       // Se não encontrou para update, tenta deletar diretamente
       await query(`DELETE FROM orders WHERE id::text = $1`, [id])

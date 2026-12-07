@@ -22,6 +22,17 @@ export async function POST(request: NextRequest) {
       : null;
     const tenantId = body?.tenant_id ? String(body.tenant_id).trim() : null;
     const active = body?.active !== false;
+    let clearingCostEur: number | null = null;
+    if (body?.clearing_cost_eur !== undefined && body?.clearing_cost_eur !== null && String(body.clearing_cost_eur).trim() !== '') {
+      const parsedCost = Number(String(body.clearing_cost_eur).replace(',', '.'));
+      if (!Number.isFinite(parsedCost) || parsedCost < 0) {
+        return NextResponse.json(
+          { error: 'Valor de compensação B2B (€) inválido.' },
+          { status: 400 }
+        );
+      }
+      clearingCostEur = Math.round(parsedCost * 100) / 100;
+    }
 
     if (!name || !Number.isFinite(pointsCost) || pointsCost <= 0) {
       return NextResponse.json(
@@ -31,8 +42,8 @@ export async function POST(request: NextRequest) {
     }
 
     const res = await query(
-      `INSERT INTO loyalty_rewards (tenant_id, product_container_id, name, description, points_cost, category, image_url, active)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO loyalty_rewards (tenant_id, product_container_id, name, description, points_cost, clearing_cost_eur, category, image_url, active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING *`,
       [
         tenantId || null,
@@ -40,6 +51,7 @@ export async function POST(request: NextRequest) {
         name,
         description,
         Math.round(pointsCost),
+        clearingCostEur,
         category,
         imageUrl,
         active,
@@ -88,6 +100,19 @@ export async function PATCH(request: NextRequest) {
       }
       fields.push(`points_cost = $${idx++}`);
       values.push(cost);
+    }
+    if (body.clearing_cost_eur !== undefined) {
+      if (body.clearing_cost_eur === null || String(body.clearing_cost_eur).trim() === '') {
+        fields.push(`clearing_cost_eur = $${idx++}`);
+        values.push(null);
+      } else {
+        const parsedCost = Number(String(body.clearing_cost_eur).replace(',', '.'));
+        if (!Number.isFinite(parsedCost) || parsedCost < 0) {
+          return NextResponse.json({ error: 'Valor de compensação B2B (€) inválido.' }, { status: 400 });
+        }
+        fields.push(`clearing_cost_eur = $${idx++}`);
+        values.push(Math.round(parsedCost * 100) / 100);
+      }
     }
     if (body.category !== undefined) {
       fields.push(`category = $${idx++}`);

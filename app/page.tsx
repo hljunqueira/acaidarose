@@ -31,6 +31,7 @@ import FranchiseCandidatesView from '@/components/admin/franchise/FranchiseCandi
 import StoreRequestsView from '@/components/admin/franchise/StoreRequestsView'
 import FranchiseRequestsView from '@/components/admin/franchise/FranchiseRequestsView'
 import CashbackManagementView from '@/components/admin/loyalty/CashbackManagementView'
+import StoreCashbackView from '@/components/admin/loyalty/StoreCashbackView'
 import SiteManagementView from '@/components/admin/site/SiteManagementView'
 import StoreCompanySettingsView from '@/components/admin/company/StoreCompanySettingsView'
 import UsersAdmin from '@/components/admin/users/UsersAdmin'
@@ -287,6 +288,9 @@ export default function HomePage() {
           {view === 'franchise' && (isSuperAdmin || isFranchisorAdmin) && <FranchiseCorporateView />}
           {view === 'franchise_candidates' && (isSuperAdmin || isFranchisorAdmin) && <FranchiseCandidatesView />}
           {view === 'loyalty_cashback' && (isSuperAdmin || isFranchisorAdmin) && <CashbackManagementView />}
+          {view === 'loyalty_cashback' && loggedUser.role === 'TENANT_ADMIN' && (
+            <StoreCashbackView tenantId={activeTenantId} tenantName={effectiveTenant.name} />
+          )}
           {view === 'site_management' && (isSuperAdmin || isFranchisorAdmin) && <SiteManagementView />}
           {view === 'store_requests' && isAdmin && <StoreRequestsView tenantId={activeTenantId} />}
           {view === 'franchise_requests' && isAdmin && (

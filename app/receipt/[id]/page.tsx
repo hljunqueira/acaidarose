@@ -134,7 +134,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
               }`}
             >
               <Receipt className="h-3 w-3" />
-              <span>Caixa (Foto 2)</span>
+              <span>Caixa</span>
             </button>
             <button
               type="button"
@@ -146,7 +146,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
               }`}
             >
               <ChefHat className="h-3 w-3" />
-              <span>Cozinha (Foto 1)</span>
+              <span>Cozinha</span>
             </button>
           </div>
         </div>
@@ -393,7 +393,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
               <span>Consumo</span>
               <span className="font-black uppercase">
                 {isTakeaway
-                  ? 'CONSUMO NO LOCAL (TAKEAWAY)'
+                  ? 'PARA LEVAR (TAKEAWAY)'
                   : isTable && String(order.tableNumber).toLowerCase() !== 'balcão' && String(order.tableNumber).toLowerCase() !== 'balcao'
                   ? `CONSUMO NO LOCAL (ESPLANADA ${order.tableNumber})`
                   : 'CONSUMO NO LOCAL (BALCÃO)'}
@@ -403,7 +403,9 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
               <div className="flex justify-between text-[11px]">
                 <span>Saco de Transporte</span>
                 <span className="font-black">
-                  {order.bagQuantity > 0 ? `${order.bagQuantity}x (+${(order.bagQuantity * 0.10).toFixed(2)} €)` : '0 un (0,00 €)'}
+                  {order.bagQuantity > 0
+                    ? `${order.bagQuantity}x (+${Number(order.bagFee || 0).toFixed(2)} €)`
+                    : '0 un (0,00 €)'}
                 </span>
               </div>
             )}
@@ -433,7 +435,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
                   <div key={it.id || idx} className="mb-2">
                     <div className="flex justify-between font-bold">
                       <span>{idx + 1}. Saco de Transporte ({it.quantity || 1}x)</span>
-                      <span>{formatCurrency(it.lineTotal || 0.10)}</span>
+                      <span>{formatCurrency(it.lineTotal ?? 0)}</span>
                     </div>
                   </div>
                 )

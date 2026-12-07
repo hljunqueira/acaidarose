@@ -38,7 +38,10 @@ export default function OrderReceiptModal({
     const loyaltyParams = loyaltySummary
       ? `&lp=${encodeURIComponent(String(loyaltySummary.pointsCredited))}&lb=${encodeURIComponent(String(loyaltySummary.newBalance))}`
       : ''
-    window.open(`/receipt/${order.id}?print=true${loyaltyParams}`, '_blank', 'width=400,height=600')
+    const win = window.open(`/receipt/${order.id}?print=true${loyaltyParams}`, '_blank', 'width=400,height=600')
+    if (!win) {
+      window.location.href = `/receipt/${order.id}?print=true${loyaltyParams}`
+    }
   }
 
   return (

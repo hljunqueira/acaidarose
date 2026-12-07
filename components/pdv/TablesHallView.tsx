@@ -39,7 +39,7 @@ export default function TablesHallView({ tenantId, storePhone, currentUser }: Ta
   // Mesa Inicial para Montador
   const [montadorTable, setMontadorTable] = useState<RestaurantTable | null>(null)
   const [voucherDialogOpen, setVoucherDialogOpen] = useState(false)
-  const [cashbackEnabledForStore, setCashbackEnabledForStore] = useState(true)
+  const [cashbackEnabledForStore, setCashbackEnabledForStore] = useState(false)
 
   useEffect(() => {
     let active = true

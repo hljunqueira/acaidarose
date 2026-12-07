@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query, withTransaction } from '@/lib/db/postgres';
 import { getAuthUser, hasRole } from '@/lib/api/authGuard';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
+import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { notifyLoyaltyCustomer } from '@/lib/services/expoPush';
 
 export const dynamic = 'force-dynamic';
@@ -118,15 +119,26 @@ export async function PATCH(request: NextRequest) {
             ? 'Créditos concedidos pelo Açaí da Rose'
             : 'Ajustes pelo Açaí da Rose');
 
+        const originTenantId =
+          (body?.tenant_id ? String(body.tenant_id).trim() : null) ||
+          customer.tenant_id ||
+          (await loyaltyRepository.getHeadquartersTenantId(client));
+
+        if (delta < 0) {
+          await loyaltyRepository.consumePointsFIFO(client, id, Math.abs(delta));
+        }
+
         await client.query(
           `INSERT INTO loyalty_transactions (
-             tenant_id, customer_id, type, points, description, cashier_user_id, status
-           ) VALUES ($1, $2, $3, $4, $5, $6, 'APPROVED')`,
+             tenant_id, customer_id, type, points, remaining_points, funding_source,
+             description, cashier_user_id, status
+           ) VALUES ($1, $2, $3, $4, $5, 'MANUAL_ADMIN', $6, $7, 'APPROVED')`,
           [
-            customer.tenant_id || null,
+            originTenantId,
             id,
             txType,
             Math.abs(delta),
+            delta > 0 ? delta : 0,
             description,
             user?.id || null,
           ]

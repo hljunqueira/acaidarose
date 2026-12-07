@@ -1,6 +1,26 @@
 # SCRATCHPAD - Status de Implementação
 
-## [Status Atual: 22/11/2026]
+## [Status Atual: 07/12/2026]
+
+### Implementação Concluída (5 Frentes — Impressão, Zero Fallbacks, Segurança PDV, Clearing FIFO & Solicitações por Loja):
+1. **Impressão Térmica & Recibos (Frente 1)**:
+   - Corrigido vazamento de HTML no rodapé após clicar em "Imprimir" (`KitchenOrderPrintModal.tsx` + `#kitchen-print-mount { display: none !important }` permanente em `app/globals.css` + limpeza em `afterprint`/unmount).
+   - Criado `encodeWin1252()` (`€ -> 0x80`, `• -> 0x95`, remove emojis) e `isEmptySectionPayload()` em `lib/printers/escposBuilder.ts`, aplicados em `serverPrintQueueService.ts`, `autoPrintService.ts` e `app/api/printers/agent/jobs/route.ts`.
+   - Corrigido corte duplo em `PrinterSettingsView.tsx`, rótulos de `app/receipt/[id]/page.tsx`, corte de impressão em `TableThermalReceiptDialog.tsx` e fallback de popup em `OrderReceiptModal.tsx`.
+2. **Remoção de Fallbacks Estáticos & Segurança PDV (Frentes 2 e 3)**:
+   - Removidos `estimatedCmv = 2.0`, telefones fictícios (`+351 912 345 678`, `+351 911 050 264`), UUID padrão hardcoded em `ordersRepository.ts`, autor fictício em `orders/[id]/route.ts` e fallbacks estáticos de FAQ/Termos/Privacidade em `CashbackManagementView.tsx`.
+   - Blindados `/api/pdv/loyalty/credit`, `/api/pdv/loyalty/redeem-voucher`, `/api/pdv/loyalty/lookup` e `/api/orders/[id]` com `getAuthorizedTenantId()`, `user.id` do servidor, checagem de `disabled_tenant_ids`, `cashback_enabled` real por produto e estorno automático de pontos ao cancelar/excluir pedidos.
+3. **Rastreio FIFO por Loja de Origem & Compensação B2B — Opção A (Frente 4)**:
+   - Criada migração idempotente `scripts/migrations/create_loyalty_multistore_clearing.sql` + `scripts/migrate_loyalty_multistore_clearing.js` (aguardando execução na VPS).
+   - `loyaltyRepository.ts`: `remaining_points` FIFO, tabela `loyalty_voucher_point_allocations`, snapshot imutável de pontos/CMV no voucher, clearing B2B proporcional usando `clearing_cost_eur` por prémio (ou `NEEDS_COST_REVIEW` se vazio — zero `2,00 €`), `FOR UPDATE OF v SKIP LOCKED` no estorno de vouchers expirados restaurando lotes originais, e `reverseOrderLoyaltyPoints()`.
+   - Aba `Compensação B2B` reexibida em `CashbackManagementView.tsx` com saldo líquido por loja e definição inline de CMV para `NEEDS_COST_REVIEW`.
+4. **Solicitações de Pontos Isoladas por Loja (Frente 5)**:
+   - Criados `/api/loyalty/point-requests` (`GET`/`POST`/`PATCH` com isolamento estrito por `user.tenantId` para `TENANT_ADMIN` e aprovação atômica pela Matriz) e `/api/loyalty/store/overview`.
+   - Criado `components/admin/loyalty/StoreCashbackView.tsx` para `TENANT_ADMIN` (3 abas: Solicitações, Movimentos da Loja, Compensação B2B da Loja), integrado em `AppSidebar.tsx` e `app/page.tsx`, e adicionada aba `Solicitações` em `CashbackManagementView.tsx` para a Matriz.
+
+---
+
+## [Histórico: 22/11/2026]
 
 ### Evoluções, Correções & Validações em Produção Live (Últimos Commits `37fc68ea`, `0aba04f8`, `ca13a1a5`, `c88ff78c`, `917008a3`):
 

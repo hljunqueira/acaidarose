@@ -22,8 +22,8 @@ export default function TableThermalReceiptDialog({
   onOpenChange,
   table,
   type = 'PRE_CONTA',
-  storeName = 'Açaí da Rose',
-  storePhone = '+351 911 050 264',
+  storeName = '',
+  storePhone = null,
 }: TableThermalReceiptDialogProps) {
   const items = table.items || []
   const total = table.total || items.reduce((acc, it) => acc + (it.lineTotal || 0), 0)
@@ -62,6 +62,8 @@ export default function TableThermalReceiptDialog({
               left: 0 !important;
               top: 0 !important;
               width: 80mm !important;
+              max-height: none !important;
+              overflow: visible !important;
               margin: 0 !important;
               padding: 4mm !important;
             }

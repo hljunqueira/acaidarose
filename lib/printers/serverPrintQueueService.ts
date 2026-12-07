@@ -15,7 +15,9 @@ import {
   buildOrderKitchenEscPosReceipt,
   buildFullOrderEscPosReceipt,
   buildTicketOnlyEscPosReceipt,
+  encodeWin1252,
   ESC_POS_COMMANDS,
+  isEmptySectionPayload,
 } from './escposBuilder'
 import { orderHasItemsForPrinter } from './autoPrintService'
 import { StorePrinterSetting } from '@/types/printer'
@@ -110,12 +112,16 @@ export async function enqueueOrderPrintJobs(
       paymentStatus: row.payment_status || 'PAID',
       status: row.status || 'PAID',
       items,
-      notes: row.cancel_reason || '',
+      notes: row.notes || '',
+      bagQuantity: Number(row.bag_quantity || 0),
+      bagFee: Number(row.bag_fee || 0),
+      needBag: Boolean(row.need_bag || Number(row.bag_quantity || 0) > 0),
+      cashierName: row.cashier_name || undefined,
       createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
     }
 
     const storeInfo = {
-      name: row.tenant_name || 'Açaí da Rose',
+      name: row.tenant_name || '',
       nif: row.tenant_nif || '',
       address: row.tenant_address || '',
       phone: row.tenant_phone || '',
@@ -163,14 +169,14 @@ export async function enqueueOrderPrintJobs(
         })
       }
 
-      if (textPayload.includes('(Nenhum item desta secao para impressao)')) {
+      if (isEmptySectionPayload(textPayload)) {
         continue
       }
 
       let fullPayload = ESC_POS_COMMANDS.INIT + ESC_POS_COMMANDS.CODE_PAGE_WPC1252 + textPayload + ESC_POS_COMMANDS.FEED_4_LINES + ESC_POS_COMMANDS.CUT_FULL
       const copies = Math.max(1, printer.copies || 1)
       const docName = `Pedido #${ticketNum} (${orderObj.customerName || 'Cliente'})`
-      const payloadBase64 = Buffer.from(fullPayload, 'binary').toString('base64')
+      const payloadBase64 = encodeWin1252(fullPayload).toString('base64')
 
       // Proteção de Idempotência: Evita enfileirar o mesmo pedido para a mesma impressora se já estiver pendente ou foi impresso recentemente
       if (!options?.forceReprint) {
