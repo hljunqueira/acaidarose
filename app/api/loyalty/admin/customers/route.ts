@@ -249,7 +249,10 @@ export async function PATCH(request: NextRequest) {
     );
 
     if (passwordUpdated) {
-      await query(`DELETE FROM loyalty_refresh_tokens WHERE customer_id = $1`, [id]).catch(() => {});
+      await query(
+        `UPDATE loyalty_customers SET refresh_token_hash = NULL WHERE id = $1`,
+        [id]
+      ).catch(() => {});
     }
 
     return NextResponse.json(
