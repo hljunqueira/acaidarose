@@ -729,14 +729,24 @@ export default function CustomerCartSheet({
                         ? 'Your free Cashback account will be activated with your points as soon as payment is confirmed at the counter.'
                         : 'A tua conta gratuita de Cashback será ativada com os teus pontos assim que pagares no balcão.'}
                     </p>
-                    <a
-                      href="https://play.google.com/store/apps/details?id=pt.acaidarose.fidelidade"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center w-full h-9 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold transition-colors"
-                    >
-                      {isEn ? 'Download App on Google Play' : 'Descarregar App no Google Play'}
-                    </a>
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href="https://apps.apple.com/app/id6845846819"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center h-9 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold transition-colors"
+                      >
+                        {isEn ? 'App Store (iOS)' : 'App Store (iPhone)'}
+                      </a>
+                      <a
+                        href="https://play.google.com/store/apps/details?id=pt.acaidarose.fidelidade"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center h-9 px-3 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-950 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white text-[11px] font-bold transition-colors"
+                      >
+                        {isEn ? 'Google Play' : 'Google Play'}
+                      </a>
+                    </div>
                   </div>
                 )}
               </div>
@@ -881,14 +891,24 @@ export default function CustomerCartSheet({
                         ? 'Your free Cashback account will be activated with your points as soon as payment is confirmed at the counter.'
                         : 'A tua conta gratuita de Cashback será ativada com os teus pontos assim que pagares no balcão.'}
                     </p>
-                    <a
-                      href="https://play.google.com/store/apps/details?id=pt.acaidarose.fidelidade"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center w-full h-9 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold transition-colors"
-                    >
-                      {isEn ? 'Download App on Google Play' : 'Descarregar App no Google Play'}
-                    </a>
+                    <div className="grid grid-cols-2 gap-2">
+                      <a
+                        href="https://apps.apple.com/app/id6845846819"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center h-9 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold transition-colors"
+                      >
+                        {isEn ? 'App Store (iOS)' : 'App Store (iPhone)'}
+                      </a>
+                      <a
+                        href="https://play.google.com/store/apps/details?id=pt.acaidarose.fidelidade"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center h-9 px-3 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-950 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white text-[11px] font-bold transition-colors"
+                      >
+                        {isEn ? 'Google Play' : 'Google Play'}
+                      </a>
+                    </div>
                   </div>
                 )}
               </div>

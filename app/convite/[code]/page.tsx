@@ -52,11 +52,30 @@ export default async function ConvitePage({
             Abrir na App Açaí da Rose
           </a>
 
+          <div className="grid grid-cols-2 gap-2.5">
+            <a
+              href="https://apps.apple.com/app/id6845846819"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block py-2.5 px-3 rounded-2xl bg-[#4A0E4E] text-white text-xs font-bold hover:opacity-95 transition"
+            >
+              App Store (iPhone)
+            </a>
+            <a
+              href="https://play.google.com/store/apps/details?id=pt.acaidarose.fidelidade"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block py-2.5 px-3 rounded-2xl border border-purple-200 text-purple-950 text-xs font-bold hover:bg-purple-50 transition"
+            >
+              Google Play (Android)
+            </a>
+          </div>
+
           <Link
-            href="/"
+            href="/appcashback"
             className="block w-full py-3 px-5 rounded-2xl border border-purple-200 text-purple-900 text-xs font-bold hover:bg-purple-50 transition"
           >
-            Visitar Site Oficial
+            Ver lojas e detalhes do Cashback
           </Link>
         </div>
       </div>
