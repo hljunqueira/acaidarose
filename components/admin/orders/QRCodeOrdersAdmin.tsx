@@ -999,7 +999,9 @@ export default function QRCodeOrdersAdmin({ tenantId, onOpenPDV, onOpenHistory }
                           </div>
                           {order.loyaltyUsername && (
                             <div className="mt-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300">
-                              Cashback: {order.loyaltyUsername}
+                              {order.loyaltyUsername === '__AUTO_ENROLL__'
+                                ? 'Cashback: Novo cadastro ao pagar'
+                                : `Cashback: ${order.loyaltyUsername}`}
                             </div>
                           )}
                           {order.loyaltyVoucherCode && (

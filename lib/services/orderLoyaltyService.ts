@@ -1,6 +1,10 @@
 import { query } from '@/lib/db/postgres';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { notifyLoyaltyCustomer } from '@/lib/services/expoPush';
+import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
+import crypto from 'crypto';
+
+export const AUTO_ENROLL_MARKER = '__AUTO_ENROLL__';
 
 export interface CreditPaidOrderResult {
   credited: boolean;
@@ -31,7 +35,7 @@ export async function creditLoyaltyPointsForPaidOrder(
 
   const ordRes = await query(
     `SELECT id, tenant_id, status, payment_status, payment_method, items_json,
-            loyalty_customer_id, loyalty_username, customer_phone
+            loyalty_customer_id, loyalty_username, customer_name, customer_phone, customer_nif
      FROM orders
      WHERE id::text = $1
      LIMIT 1`,
@@ -67,13 +71,18 @@ export async function creditLoyaltyPointsForPaidOrder(
   }
 
   // Resolve cliente fidelidade: prioridade para loyalty_customer_id salvo na comanda,
-  // com fallback para loyalty_username ou customer_phone (>= 9 dígitos)
+  // com fallback para loyalty_username ou customer_phone (>= 9 dígitos).
+  // Se o cliente marcou opt-in (AUTO_ENROLL_MARKER) e ainda não tem conta, cria agora no momento do PAID.
   let customerId: string | null = order.loyalty_customer_id || null;
-  let customerUsername: string | null = order.loyalty_username || null;
+  let customerUsername: string | null =
+    order.loyalty_username && order.loyalty_username !== AUTO_ENROLL_MARKER
+      ? order.loyalty_username
+      : null;
+  const wantsAutoEnroll = order.loyalty_username === AUTO_ENROLL_MARKER;
 
   if (!customerId) {
     const loginCandidate =
-      (order.loyalty_username && String(order.loyalty_username).trim()) ||
+      (customerUsername && String(customerUsername).trim()) ||
       (order.customer_phone && String(order.customer_phone).replace(/\D/g, '').length >= 9
         ? String(order.customer_phone).trim()
         : '');
@@ -87,6 +96,30 @@ export async function creditLoyaltyPointsForPaidOrder(
           `UPDATE orders SET loyalty_customer_id = $1, loyalty_username = $2 WHERE id = $3`,
           [customerId, customerUsername, order.id]
         ).catch(() => {});
+      }
+    }
+  }
+
+  if (!customerId && wantsAutoEnroll && order.customer_phone) {
+    const digits = String(order.customer_phone).replace(/\D/g, '');
+    if (digits.length >= 9) {
+      const normalizedPhone = digits.length === 9 ? `+351${digits}` : `+${digits}`;
+      try {
+        const created = await loyaltyRepository.createCustomer({
+          phone: normalizedPhone,
+          name: String(order.customer_name || 'Cliente Açaí da Rose').trim(),
+          password_hash: loyaltyAuth.hashPassword(crypto.randomBytes(16).toString('hex')),
+          nif: order.customer_nif ? String(order.customer_nif).trim() : undefined,
+          tenant_id: tenantId,
+        });
+        customerId = created.id;
+        customerUsername = created.username;
+        await query(
+          `UPDATE orders SET loyalty_customer_id = $1, loyalty_username = $2 WHERE id = $3`,
+          [customerId, customerUsername, order.id]
+        ).catch(() => {});
+      } catch (enrollErr) {
+        console.warn('[Loyalty AutoEnroll] Falha ao criar conta automática no PAID:', enrollErr);
       }
     }
   }

@@ -89,6 +89,7 @@ export default function CustomerCartSheet({
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerNif, setCustomerNif] = useState('')
   const [loyaltyUsername, setLoyaltyUsername] = useState('')
+  const [autoEnrollCashback, setAutoEnrollCashback] = useState(true)
   const [loyaltyLookupState, setLoyaltyLookupState] = useState<{
     status: 'IDLE' | 'CHECKING' | 'FOUND' | 'NOT_FOUND'
     firstName?: string
@@ -132,22 +133,31 @@ export default function CustomerCartSheet({
     } catch {}
   }, [open])
 
-  // Validação instantânea (debounce 400ms) do @username Cashback sem expor PII/saldo
+  // Validação instantânea (debounce 400ms) do @username ou telemóvel Cashback sem expor PII/saldo
   useEffect(() => {
     if (!open || storeCashbackDisabled || paymentMethod === 'POINTS') {
       setLoyaltyLookupState({ status: 'IDLE' })
       return
     }
-    const raw = loyaltyUsername.trim()
-    const cleanUser = raw.replace(/^@+/, '')
-    const digits = raw.replace(/\D/g, '')
-    if (cleanUser.length < 3 && digits.length < 9) {
+    const rawUser = loyaltyUsername.trim()
+    const cleanUser = rawUser.replace(/^@+/, '')
+    const userDigits = rawUser.replace(/\D/g, '')
+    const phoneDigits = customerPhone.replace(/\D/g, '')
+
+    const useUsername = cleanUser.length >= 3 || userDigits.length >= 9
+    const usePhoneFallback = !useUsername && phoneDigits.length >= 9
+
+    if (!useUsername && !usePhoneFallback) {
       setLoyaltyLookupState({ status: 'IDLE' })
       return
     }
     setLoyaltyLookupState({ status: 'CHECKING' })
     const timer = setTimeout(() => {
-      const qParam = digits.length >= 9 && !raw.startsWith('@') ? raw : `@${cleanUser}`
+      const qParam = useUsername
+        ? userDigits.length >= 9 && !rawUser.startsWith('@')
+          ? rawUser
+          : `@${cleanUser}`
+        : customerPhone.trim()
       fetch(
         `/api/loyalty/public/verify-customer?q=${encodeURIComponent(qParam)}&tenantId=${encodeURIComponent(tenantId || '')}`,
         { cache: 'no-store' }
@@ -157,13 +167,13 @@ export default function CustomerCartSheet({
           if (json?.found) {
             setLoyaltyLookupState({ status: 'FOUND', firstName: json.first_name || '' })
           } else {
-            setLoyaltyLookupState({ status: 'NOT_FOUND' })
+            setLoyaltyLookupState({ status: useUsername ? 'NOT_FOUND' : 'IDLE' })
           }
         })
         .catch(() => setLoyaltyLookupState({ status: 'IDLE' }))
     }, 400)
     return () => clearTimeout(timer)
-  }, [open, loyaltyUsername, storeCashbackDisabled, paymentMethod, tenantId])
+  }, [open, loyaltyUsername, customerPhone, storeCashbackDisabled, paymentMethod, tenantId])
 
   // Verifica se a loja atual participa do programa de Cashback
   useEffect(() => {
@@ -353,6 +363,7 @@ export default function CustomerCartSheet({
         customerPhone: customerPhone.trim() || undefined,
         customerNif: customerNif.trim() || undefined,
         loyaltyUsername: !isPointsPayment && !storeCashbackDisabled && cleanLoyaltyUser ? cleanLoyaltyUser : undefined,
+        autoEnrollCashback: !isPointsPayment && !storeCashbackDisabled && autoEnrollCashback && loyaltyLookupState.status !== 'FOUND',
         voucherCode: isPointsPayment ? voucherCode.trim().toUpperCase() : undefined,
         tableNumber: isBalcao ? 'Balcão' : tableNumber ? String(tableNumber) : null,
         isTableOrder: Boolean(isTable && !isBalcao),
@@ -652,11 +663,29 @@ export default function CustomerCartSheet({
                   </div>
                 )}
 
-                {createdOrder?.loyaltyUsername && (
+                {createdOrder?.loyaltyUsername && createdOrder.loyaltyUsername !== '__AUTO_ENROLL__' && (
                   <div className="pt-2 border-t border-purple-100 dark:border-white/10 text-[11px] text-purple-900 dark:text-purple-200 font-semibold">
                     {isEn
                       ? `Cashback linked (${createdOrder.loyaltyUsername}): points will be credited once payment is confirmed at the counter.`
                       : `Cashback vinculado (${createdOrder.loyaltyUsername}): os pontos serão creditados ao confirmar o pagamento no balcão.`}
+                  </div>
+                )}
+
+                {createdOrder?.loyaltyUsername === '__AUTO_ENROLL__' && (
+                  <div className="pt-2.5 border-t border-purple-100 dark:border-white/10 space-y-2">
+                    <p className="text-[11px] text-purple-900 dark:text-purple-200 font-semibold leading-snug">
+                      {isEn
+                        ? 'Your free Cashback account will be activated with your points as soon as payment is confirmed at the counter.'
+                        : 'A tua conta gratuita de Cashback será ativada com os teus pontos assim que pagares no balcão.'}
+                    </p>
+                    <a
+                      href="https://play.google.com/store/apps/details?id=pt.acaidarose.fidelidade"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center w-full h-9 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold transition-colors"
+                    >
+                      {isEn ? 'Download App on Google Play' : 'Descarregar App no Google Play'}
+                    </a>
                   </div>
                 )}
               </div>
@@ -786,11 +815,29 @@ export default function CustomerCartSheet({
                   </div>
                 )}
 
-                {createdOrder?.loyaltyUsername && (
+                {createdOrder?.loyaltyUsername && createdOrder.loyaltyUsername !== '__AUTO_ENROLL__' && (
                   <div className="pt-2 border-t border-purple-100 dark:border-white/10 text-[11px] text-purple-900 dark:text-purple-200 font-semibold">
                     {isEn
                       ? `Cashback linked (${createdOrder.loyaltyUsername}): points will be credited once payment is confirmed at the counter.`
                       : `Cashback vinculado (${createdOrder.loyaltyUsername}): os pontos serão creditados ao confirmar o pagamento no balcão.`}
+                  </div>
+                )}
+
+                {createdOrder?.loyaltyUsername === '__AUTO_ENROLL__' && (
+                  <div className="pt-2.5 border-t border-purple-100 dark:border-white/10 space-y-2">
+                    <p className="text-[11px] text-purple-900 dark:text-purple-200 font-semibold leading-snug">
+                      {isEn
+                        ? 'Your free Cashback account will be activated with your points as soon as payment is confirmed at the counter.'
+                        : 'A tua conta gratuita de Cashback será ativada com os teus pontos assim que pagares no balcão.'}
+                    </p>
+                    <a
+                      href="https://play.google.com/store/apps/details?id=pt.acaidarose.fidelidade"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center w-full h-9 px-3 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-[11px] font-bold transition-colors"
+                    >
+                      {isEn ? 'Download App on Google Play' : 'Descarregar App no Google Play'}
+                    </a>
                   </div>
                 )}
               </div>
@@ -1154,9 +1201,29 @@ export default function CustomerCartSheet({
                         {loyaltyLookupState.status === 'NOT_FOUND' && (
                           <p className="text-[10.5px] text-amber-700 dark:text-amber-400">
                             {isEn
-                              ? 'Account not found. Check your @username in the Açaí da Rose Cashback app.'
-                              : '@username não encontrado. Verifica na app Açaí da Rose Cashback.'}
+                              ? 'Account not found. Leave the option below checked to create one automatically with your phone number.'
+                              : '@username não encontrado. Mantém a opção abaixo marcada para criar a tua conta automaticamente com o teu telemóvel.'}
                           </p>
+                        )}
+                        {loyaltyLookupState.status !== 'FOUND' && (
+                          <label className="mt-2 flex items-start gap-2.5 p-2.5 rounded-xl bg-purple-50/70 dark:bg-white/5 border border-purple-200/80 dark:border-white/10 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={autoEnrollCashback}
+                              onChange={(e) => setAutoEnrollCashback(e.target.checked)}
+                              className="mt-0.5 h-4 w-4 rounded border-purple-300 text-purple-700 focus:ring-fuchsia-500"
+                            />
+                            <span className="text-[11px] leading-snug text-slate-700 dark:text-purple-100">
+                              <strong className="text-purple-950 dark:text-white">
+                                {isEn ? 'Earn points on this order' : 'Quero acumular pontos nesta compra'}
+                              </strong>
+                              <span className="block text-[10px] text-slate-500 dark:text-purple-300/80 mt-0.5">
+                                {isEn
+                                  ? 'If you do not have an account yet, we will create one for free using your name and phone number upon payment.'
+                                  : 'Se ainda não tens conta, criamos gratuitamente com o teu nome e telemóvel ao confirmar o pagamento.'}
+                              </span>
+                            </span>
+                          </label>
                         )}
                       </div>
                     )}

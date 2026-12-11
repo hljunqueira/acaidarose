@@ -174,6 +174,15 @@ export async function POST(request: NextRequest) {
               resolvedLoyaltyUsername = found.username
             }
           }
+          // Se o cliente optou pelo cadastro automático e tem telemóvel válido, marca para criar conta ao confirmar PAID
+          if (
+            !resolvedLoyaltyCustomerId &&
+            body.autoEnrollCashback === true &&
+            body.customerPhone &&
+            String(body.customerPhone).replace(/\D/g, '').length >= 9
+          ) {
+            resolvedLoyaltyUsername = '__AUTO_ENROLL__'
+          }
         }
       } catch (loyaltyErr) {
         console.warn('[POST /api/orders] Falha não-bloqueante ao resolver cliente Cashback:', loyaltyErr)
