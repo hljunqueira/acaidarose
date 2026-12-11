@@ -95,6 +95,12 @@ export default function CustomerCartSheet({
     firstName?: string
   }>({ status: 'IDLE' })
   const [voucherCode, setVoucherCode] = useState('')
+  const [voucherLookupState, setVoucherLookupState] = useState<{
+    status: 'IDLE' | 'CHECKING' | 'VALID' | 'INVALID'
+    rewardName?: string
+    firstName?: string
+    message?: string
+  }>({ status: 'IDLE' })
   const [paymentMethod, setPaymentMethod] = useState<CustomerPaymentOption | ''>('')
   const [consumptionType, setConsumptionType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN')
   const [needCutlery, setNeedCutlery] = useState(true)
@@ -174,6 +180,46 @@ export default function CustomerCartSheet({
     }, 400)
     return () => clearTimeout(timer)
   }, [open, loyaltyUsername, customerPhone, storeCashbackDisabled, paymentMethod, tenantId])
+
+  // Validação instantânea (debounce 400ms) do Código do Voucher + auto-identificação do cliente
+  useEffect(() => {
+    if (!open || paymentMethod !== 'POINTS') {
+      setVoucherLookupState({ status: 'IDLE' })
+      return
+    }
+    const cleanCode = voucherCode.trim().toUpperCase()
+    if (cleanCode.length < 4) {
+      setVoucherLookupState({ status: 'IDLE' })
+      return
+    }
+    setVoucherLookupState({ status: 'CHECKING' })
+    const timer = setTimeout(() => {
+      fetch(
+        `/api/loyalty/public/verify-voucher?code=${encodeURIComponent(cleanCode)}&tenantId=${encodeURIComponent(tenantId || '')}`,
+        { cache: 'no-store' }
+      )
+        .then((r) => r.json())
+        .then((json) => {
+          if (json?.valid) {
+            setVoucherLookupState({
+              status: 'VALID',
+              rewardName: json.reward_name || '',
+              firstName: json.customer_first_name || '',
+            })
+            if (json.customer_first_name) {
+              setCustomerName((prev) => (prev.trim() ? prev : json.customer_first_name))
+            }
+          } else {
+            setVoucherLookupState({
+              status: 'INVALID',
+              message: json?.message || 'Voucher inválido ou expirado.',
+            })
+          }
+        })
+        .catch(() => setVoucherLookupState({ status: 'IDLE' }))
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [open, paymentMethod, voucherCode, tenantId])
 
   // Verifica se a loja atual participa do programa de Cashback
   useEffect(() => {
@@ -292,7 +338,7 @@ export default function CustomerCartSheet({
         toast.error('Informe um número de telemóvel válido (9 dígitos) para o MB WAY no balcão')
         return
       }
-    } else if (isPhoneRequired && !customerPhone.trim()) {
+    } else if (isPhoneRequired && !customerPhone.trim() && !(isPointsPayment && voucherLookupState.status === 'VALID')) {
       toast.error('Por favor, informe o seu contacto telefónico')
       return
     }
@@ -303,9 +349,13 @@ export default function CustomerCartSheet({
         toast.error('Informe o código do voucher gerado na app Açaí da Rose Cashback (ex: ROSE-A7K9X2).')
         return
       }
+      if (voucherLookupState.status === 'INVALID') {
+        toast.error(voucherLookupState.message || 'Este voucher não é válido.')
+        return
+      }
     }
 
-    if (isNifRequired && !customerNif.trim()) {
+    if (isNifRequired && !customerNif.trim() && !(isPointsPayment && voucherLookupState.status === 'VALID')) {
       toast.error('Por favor, informe o NIF para a fatura')
       return
     }
@@ -397,7 +447,8 @@ export default function CustomerCartSheet({
       })
 
       if (!res.ok) {
-        throw new Error('Falha ao registar o pedido no sistema')
+        const errJson = await res.json().catch(() => null)
+        throw new Error(errJson?.error || 'Falha ao registar o pedido no sistema')
       }
 
       const orderData = await res.json()
@@ -1142,8 +1193,62 @@ export default function CustomerCartSheet({
                       </div>
                     </div>
 
-                    {/* Campo Telemóvel */}
-                    {showPhoneField && (
+                    {/* Campo Código do Voucher (App Cashback — aparece logo abaixo da forma de pagamento e auto-identifica o cliente) */}
+                    {isPointsPayment && (
+                      <div className="space-y-1.5 pt-1 animate-in fade-in duration-150">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
+                            {isEn ? 'Voucher Code (Required):' : 'Código do Voucher (Obrigatório):'}
+                          </label>
+                          <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/50 px-2 py-0.5 rounded-md">
+                            App Cashback
+                          </span>
+                        </div>
+                        <input
+                          type="text"
+                          value={voucherCode}
+                          onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
+                          onFocus={handleFieldFocus}
+                          placeholder="Ex: ROSE-A7K9X2"
+                          maxLength={24}
+                          className="w-full h-11 px-3.5 rounded-xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-400 dark:border-purple-500 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-mono uppercase"
+                        />
+                        {voucherLookupState.status === 'CHECKING' && (
+                          <p className="text-[10.5px] text-slate-500 dark:text-purple-300/70">
+                            {isEn ? 'Validating voucher...' : 'A validar voucher...'}
+                          </p>
+                        )}
+                        {voucherLookupState.status === 'VALID' && (
+                          <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 text-[11px] text-emerald-900 dark:text-emerald-200 leading-snug">
+                            <div className="font-bold">
+                              {isEn
+                                ? `Valid voucher: ${voucherLookupState.rewardName}`
+                                : `Voucher válido: ${voucherLookupState.rewardName}`}
+                            </div>
+                            <div className="text-[10.5px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                              {isEn
+                                ? `Customer identified${voucherLookupState.firstName ? `: ${voucherLookupState.firstName}` : ''}. Phone and NIF filled automatically.`
+                                : `Cliente identificado${voucherLookupState.firstName ? `: ${voucherLookupState.firstName}` : ''}. Telemóvel e NIF preenchidos automaticamente.`}
+                            </div>
+                          </div>
+                        )}
+                        {voucherLookupState.status === 'INVALID' && (
+                          <p className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
+                            {voucherLookupState.message}
+                          </p>
+                        )}
+                        {voucherLookupState.status === 'IDLE' && (
+                          <p className="text-[10.5px] text-purple-800 dark:text-purple-300/90 leading-tight">
+                            {isEn
+                              ? 'Enter the voucher code generated in the Açaí da Rose Cashback app to identify your account automatically.'
+                              : 'Introduz o código gerado na app Açaí da Rose Cashback para identificar a tua conta automaticamente.'}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Campo Telemóvel (oculto automaticamente quando voucher já identificou o cliente) */}
+                    {showPhoneField && !(isPointsPayment && voucherLookupState.status === 'VALID') && (
                       <div className="space-y-1 pt-1">
                         <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
                           {paymentMethod === 'MBWAY_PHONE'
@@ -1228,36 +1333,8 @@ export default function CustomerCartSheet({
                       </div>
                     )}
 
-                    {/* Campo Código do Voucher (App Cashback) */}
-                    {isPointsPayment && (
-                      <div className="space-y-1 pt-1 animate-in fade-in duration-150">
-                        <div className="flex items-center justify-between">
-                          <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
-                            {isEn ? 'Voucher Code (Required):' : 'Código do Voucher (Obrigatório):'}
-                          </label>
-                          <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/50 px-2 py-0.5 rounded-md">
-                            App Cashback
-                          </span>
-                        </div>
-                        <input
-                          type="text"
-                          value={voucherCode}
-                          onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
-                          onFocus={handleFieldFocus}
-                          placeholder="Ex: ROSE-A7K9X2"
-                          maxLength={24}
-                          className="w-full h-11 px-3.5 rounded-xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-400 dark:border-purple-500 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-mono uppercase"
-                        />
-                        <p className="text-[10.5px] text-purple-800 dark:text-purple-300/90 leading-tight">
-                          {isEn
-                            ? 'Show the voucher code or QR generated in the Açaí da Rose Cashback app at the counter.'
-                            : 'Apresenta o código ou QR do voucher gerado na app Açaí da Rose Cashback no balcão.'}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Campo NIF (Opcional) */}
-                    {showNifField && (
+                    {/* Campo NIF (Opcional — oculto quando voucher já identificou o cliente) */}
+                    {showNifField && !(isPointsPayment && voucherLookupState.status === 'VALID') && (
                       <div className="space-y-1 pt-1 animate-in fade-in duration-150">
                         <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
                           {isNifRequired
@@ -1320,7 +1397,7 @@ export default function CustomerCartSheet({
                 </Button>
                 <Button
                   type="button"
-                  disabled={cart.length === 0 || isSubmitting}
+                  disabled={cart.length === 0 || isSubmitting || (isPointsPayment && voucherLookupState.status === 'INVALID')}
                   onClick={handleCheckout}
                   className="h-11 px-5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-700 hover:from-fuchsia-500 hover:to-purple-600 text-white font-bold text-xs shadow-md shadow-fuchsia-600/30 cursor-pointer disabled:opacity-50"
                 >

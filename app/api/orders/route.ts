@@ -146,11 +146,66 @@ export async function POST(request: NextRequest) {
     let resolvedLoyaltyCustomerId: string | null = null
     let resolvedLoyaltyUsername: string | null = null
     let resolvedVoucherCode: string | null = null
+    let hydratedCustomerName: string | undefined = body.customerName
+    let hydratedCustomerPhone: string | undefined = body.customerPhone
+    let hydratedCustomerNif: string | undefined = body.customerNif
     const isPointsOrder = String(body.paymentMethod || '').toUpperCase() === 'POINTS'
 
     if (isPointsOrder) {
       const rawCode = String(body.voucherCode || body.loyaltyVoucherCode || '').trim().toUpperCase()
-      if (rawCode) resolvedVoucherCode = rawCode.slice(0, 40)
+      if (!rawCode || rawCode.length < 4) {
+        return NextResponse.json(
+          { error: 'Código de voucher obrigatório para pedidos com pontos.' },
+          { status: 400 }
+        )
+      }
+      const vRes = await query(
+        `SELECT v.id, v.status, v.expires_at,
+                r.tenant_id AS reward_tenant_id,
+                c.name AS customer_name, c.phone AS customer_phone, c.nif AS customer_nif
+         FROM loyalty_vouchers v
+         JOIN loyalty_rewards r ON r.id = v.reward_id
+         JOIN loyalty_customers c ON c.id = v.customer_id
+         WHERE UPPER(v.voucher_code) = $1
+         LIMIT 1`,
+        [rawCode]
+      )
+      const v = vRes.rows[0]
+      if (!v) {
+        return NextResponse.json(
+          { error: 'Voucher de fidelidade não encontrado. Verifica o código na app.' },
+          { status: 400 }
+        )
+      }
+      if (v.status === 'REDEEMED') {
+        return NextResponse.json(
+          { error: 'Este voucher já foi resgatado anteriormente.' },
+          { status: 400 }
+        )
+      }
+      if (v.status !== 'ACTIVE' || new Date(v.expires_at) < new Date()) {
+        return NextResponse.json(
+          { error: 'Este voucher expirou ou não está ativo.' },
+          { status: 400 }
+        )
+      }
+      if (tenantId && v.reward_tenant_id && v.reward_tenant_id !== tenantId) {
+        return NextResponse.json(
+          { error: 'Este voucher é exclusivo de outra loja.' },
+          { status: 400 }
+        )
+      }
+      resolvedVoucherCode = rawCode.slice(0, 40)
+      // Hidrata automaticamente Nome, Telemóvel e NIF a partir da conta dona do voucher
+      if (!hydratedCustomerName || !String(hydratedCustomerName).trim()) {
+        hydratedCustomerName = v.customer_name || hydratedCustomerName
+      }
+      if (!hydratedCustomerPhone || !String(hydratedCustomerPhone).trim()) {
+        hydratedCustomerPhone = v.customer_phone || hydratedCustomerPhone
+      }
+      if (!hydratedCustomerNif || !String(hydratedCustomerNif).trim()) {
+        hydratedCustomerNif = v.customer_nif || hydratedCustomerNif
+      }
     } else if (tenantId) {
       try {
         const { loyaltyRepository } = await import('@/lib/repositories/loyaltyRepository')
@@ -191,6 +246,9 @@ export async function POST(request: NextRequest) {
 
     const payload = {
       ...body,
+      customerName: hydratedCustomerName,
+      customerPhone: hydratedCustomerPhone,
+      customerNif: hydratedCustomerNif,
       tenantId,
       cashierId: isCustomerQRCode ? null : (user?.id || body.cashierId || null),
       cashierName: isCustomerQRCode
