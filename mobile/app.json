@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Açaí da Rose Cashback",
+    "name": "Acai da Rose Cashback",
     "slug": "acaidarose",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,8 +15,9 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "pt.acaidarose.fidelidade",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "infoPlist": {
+        "CFBundleDisplayName": "Açaí da Rose",
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Usa o Face ID para entrar na tua conta e ver os teus pontos rapidamente.",
         "NSPhotoLibraryUsageDescription": "Permite escolher uma foto da tua galeria para o teu perfil Açaí da Rose.",
