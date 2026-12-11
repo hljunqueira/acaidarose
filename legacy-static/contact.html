@@ -355,156 +355,227 @@ gtag("config", "GT-NGM93T5J");
 						<div class="elementor-container elementor-column-gap-wider">
 					<div class="elementor-column elementor-col-100 elementor-top-column elementor-element elementor-element-9a2ff69" data-id="9a2ff69" data-element_type="column" data-e-type="column">
 			<div class="elementor-widget-wrap elementor-element-populated">
-						<section class="elementor-section elementor-inner-section elementor-element elementor-element-523c82e elementor-section-boxed elementor-section-height-default elementor-section-height-default" data-id="523c82e" data-element_type="section" data-e-type="section">
-						<div class="elementor-container elementor-column-gap-default">
-					<div class="elementor-column elementor-col-33 elementor-inner-column elementor-element elementor-element-98542aa" data-id="98542aa" data-element_type="column" data-e-type="column" data-settings="{&quot;background_background&quot;:&quot;classic&quot;}">
-			<div class="elementor-widget-wrap elementor-element-populated">
-						<div class="elementor-element elementor-element-3af069e elementor-widget__width-auto elementor-widget elementor-widget-text-editor" data-id="3af069e" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6><span style="color: #ffffff;">Horario</span></h6>								</div>
-				<div class="elementor-element elementor-element-afc6461 elementor-widget elementor-widget-text-editor" data-id="afc6461" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6>TORRES NOVAS</h6>								</div>
-				<div class="elementor-element elementor-element-0608cd8 elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="0608cd8" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
+						<style>
+							.ar-stores-wrap {
+								width: 100%;
+								max-width: 1080px;
+								margin: 0 auto 28px auto;
+								padding: 8px 0;
+								font-family: "DM Sans", "Montserrat", -apple-system, BlinkMacSystemFont, sans-serif;
+							}
+							.ar-stores-grid {
+								display: grid;
+								grid-template-columns: repeat(2, minmax(0, 1fr));
+								gap: 24px;
+								align-items: stretch;
+							}
+							.ar-store-card {
+								background: #ffffff;
+								border: 1px solid #efe1f2;
+								border-radius: 18px;
+								padding: 28px 28px 24px 28px;
+								box-shadow: 0 12px 32px rgba(74, 14, 78, 0.07);
+								display: flex;
+								flex-direction: column;
+								gap: 20px;
+								box-sizing: border-box;
+							}
+							.ar-store-head {
+								border-bottom: 2px solid #f4e8f7;
+								padding-bottom: 14px;
+							}
+							.ar-store-title {
+								margin: 0 !important;
+								font-size: 22px !important;
+								line-height: 1.2 !important;
+								font-weight: 700 !important;
+								color: #4a0e4e !important;
+								letter-spacing: -0.01em;
+							}
+							.ar-store-block {
+								display: flex;
+								flex-direction: column;
+								gap: 6px;
+							}
+							.ar-store-label {
+								font-size: 11px;
+								font-weight: 700;
+								letter-spacing: 0.08em;
+								text-transform: uppercase;
+								color: #7c3a84;
+							}
+							.ar-store-address {
+								margin: 0 !important;
+								font-size: 15px;
+								line-height: 1.5;
+								font-weight: 600;
+								color: #1f1424;
+							}
+							.ar-store-map-link {
+								display: inline-block;
+								margin-top: 2px;
+								font-size: 13px;
+								font-weight: 600;
+								color: #c41669 !important;
+								text-decoration: none;
+							}
+							.ar-store-map-link:hover {
+								text-decoration: underline;
+							}
+							.ar-hours-list {
+								display: flex;
+								flex-direction: column;
+								gap: 8px;
+								margin-top: 2px;
+							}
+							.ar-hours-row {
+								display: flex;
+								justify-content: space-between;
+								align-items: baseline;
+								gap: 12px;
+								font-size: 14px;
+								line-height: 1.4;
+								padding-bottom: 6px;
+								border-bottom: 1px dashed #f1e6f4;
+							}
+							.ar-hours-row:last-child {
+								border-bottom: none;
+								padding-bottom: 0;
+							}
+							.ar-hours-day {
+								color: #3a2642;
+								font-weight: 600;
+							}
+							.ar-hours-time {
+								color: #5c1668;
+								font-weight: 700;
+								font-variant-numeric: tabular-nums;
+								white-space: nowrap;
+							}
+							.ar-contact-links {
+								display: flex;
+								flex-direction: column;
+								gap: 6px;
+								margin-top: 2px;
+							}
+							.ar-contact-phone {
+								font-size: 17px;
+								font-weight: 700;
+								color: #1f1424 !important;
+								text-decoration: none;
+							}
+							.ar-contact-phone:hover {
+								color: #5c1668 !important;
+							}
+							.ar-contact-email {
+								font-size: 14px;
+								font-weight: 600;
+								color: #c41669 !important;
+								text-decoration: none;
+								word-break: break-word;
+							}
+							.ar-contact-email:hover {
+								text-decoration: underline;
+							}
+							.ar-glovo-bar {
+								margin-top: auto;
+								padding-top: 14px;
+								border-top: 1px solid #f4e8f7;
+							}
+							.ar-glovo-link {
+								display: inline-flex;
+								align-items: center;
+								gap: 12px;
+								padding: 8px 14px 8px 8px;
+								border-radius: 12px;
+								background: #fff9e6;
+								border: 1px solid #f6d56a;
+								color: #2d1b00 !important;
+								font-size: 13px;
+								font-weight: 700;
+								text-decoration: none;
+								transition: transform 0.15s ease, box-shadow 0.15s ease;
+							}
+							.ar-glovo-link:hover {
+								transform: translateY(-1px);
+								box-shadow: 0 6px 14px rgba(246, 196, 69, 0.28);
+							}
+							.ar-glovo-link img {
+								width: 36px;
+								height: 36px;
+								border-radius: 8px;
+								display: block;
+							}
+							@media (max-width: 767px) {
+								.ar-stores-grid {
+									grid-template-columns: 1fr;
+									gap: 18px;
+								}
+								.ar-store-card {
+									padding: 22px 20px;
+								}
+							}
+						</style>
+						<div class="ar-stores-wrap">
+							<div class="ar-stores-grid">
+								<article class="ar-store-card">
+									<div class="ar-store-head">
+										<h3 class="ar-store-title">Torres Novas</h3>
+									</div>
+									<div class="ar-store-block">
+										<span class="ar-store-label">Morada</span>
+										<p class="ar-store-address">Av. Manuel de Figueiredo 12, 2350-771 Torres Novas</p>
+										<a class="ar-store-map-link" href="https://www.google.com/maps/place//data=!4m2!3m1!1s0xd188956b9acefe5:0x84deb828c53328cf?sa=X&amp;ved=1t:8290&amp;ictx=111" target="_blank" rel="noopener">Abrir no Google Maps &rarr;</a>
+									</div>
+									<div class="ar-store-block">
+										<span class="ar-store-label">Horários</span>
+										<div class="ar-hours-list">
+											<div class="ar-hours-row"><span class="ar-hours-day">Segunda &#8211; Quinta</span><span class="ar-hours-time">13:00 &#8211; 22:00</span></div>
+											<div class="ar-hours-row"><span class="ar-hours-day">Sexta</span><span class="ar-hours-time">13:00 &#8211; 20:00</span></div>
+											<div class="ar-hours-row"><span class="ar-hours-day">Sábado &#8211; Domingo</span><span class="ar-hours-time">15:00 &#8211; 22:00</span></div>
+										</div>
+									</div>
+									<div class="ar-store-block">
+										<span class="ar-store-label">Contactos</span>
+										<div class="ar-contact-links">
+											<a class="ar-contact-phone" href="tel:+351911050264">+351 911 050 264</a>
+											<a class="ar-contact-email" href="mailto:torresnovas@acaidarose.pt">torresnovas@acaidarose.pt</a>
+										</div>
+									</div>
+									<div class="ar-glovo-bar">
+										<a class="ar-glovo-link" href="https://ufv9.adj.st?adjust_deeplink=glovoapp%3A%2F%2Fopen%3Flink_type%3Dstore%26store_id%3D504142&amp;adjust_t=s321jkn" target="_blank" rel="noopener">
+											<img decoding="async" src="/wp-content/uploads/2025/07/glovo-150x150.png" alt="Glovo" width="36" height="36" />
+											<span>Pedir pelo Glovo</span>
+										</a>
+									</div>
+								</article>
+
+								<article class="ar-store-card">
+									<div class="ar-store-head">
+										<h3 class="ar-store-title">Aveiro</h3>
+									</div>
+									<div class="ar-store-block">
+										<span class="ar-store-label">Morada</span>
+										<p class="ar-store-address">Rua António dos Santos Lé 8, 3810-121 Aveiro</p>
+										<a class="ar-store-map-link" href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Ant%C3%B3nio+dos+Santos+L%C3%A9+8%2C+3810-121+Aveiro%2C+Portugal" target="_blank" rel="noopener">Abrir no Google Maps &rarr;</a>
+									</div>
+									<div class="ar-store-block">
+										<span class="ar-store-label">Horários</span>
+										<div class="ar-hours-list">
+											<div class="ar-hours-row"><span class="ar-hours-day">Segunda &#8211; Sábado</span><span class="ar-hours-time">11:00 &#8211; 20:00</span></div>
+											<div class="ar-hours-row"><span class="ar-hours-day">Domingo</span><span class="ar-hours-time">14:00 &#8211; 20:00</span></div>
+										</div>
+									</div>
+									<div class="ar-store-block">
+										<span class="ar-store-label">Contactos</span>
+										<div class="ar-contact-links">
+											<a class="ar-contact-phone" href="tel:+351963401674">+351 963 401 674</a>
+											<a class="ar-contact-email" href="mailto:aveiro@acaidarose.pt">aveiro@acaidarose.pt</a>
+										</div>
+									</div>
+								</article>
+							</div>
 						</div>
-				<div class="elementor-element elementor-element-4cb5c04 elementor-widget elementor-widget-text-editor" data-id="4cb5c04" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6>Segunda &#8211; Quinta</h6><p><span style="color: #ffa5ba;">13:00 PM &#8211; 22:00 PM</span></p><h6>Sexta</h6><p><span style="color: #ffa5ba;">13:00 PM &#8211; 20:00 PM</span></p><h6>Sábado  &#8211; Domingo</h6><p><span style="color: #ffa5ba;">15:00 PM &#8211; 22:00 PM</span></p>								</div>
-				<div class="elementor-element elementor-element-30cb60f elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="30cb60f" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-					</div>
-		</div>
-				<div class="elementor-column elementor-col-33 elementor-inner-column elementor-element elementor-element-e3855c3" data-id="e3855c3" data-element_type="column" data-e-type="column" data-settings="{&quot;background_background&quot;:&quot;classic&quot;}">
-			<div class="elementor-widget-wrap elementor-element-populated">
-						<div class="elementor-element elementor-element-a2d4f31 elementor-widget__width-auto elementor-widget elementor-widget-text-editor" data-id="a2d4f31" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<p>Endereço</p>								</div>
-				<div class="elementor-element elementor-element-0a75029 elementor-widget elementor-widget-text-editor" data-id="0a75029" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6>TORRES NOVAS</h6>								</div>
-				<div class="elementor-element elementor-element-7045df0 elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="7045df0" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-				<div class="elementor-element elementor-element-88d9620 elementor-widget elementor-widget-text-editor" data-id="88d9620" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6><a tabindex="0" href="https://www.google.com/maps/place//data=!4m2!3m1!1s0xd188956b9acefe5:0x84deb828c53328cf?sa=X&amp;ved=1t:8290&amp;ictx=111" data-url="/maps/place//data=!4m2!3m1!1s0xd188956b9acefe5:0x84deb828c53328cf?sa=X&amp;ved=2ahUKEwjKw8Lxw8WOAxVQU6QEHU-wGDUQ4kB6BAgJEAA">Av. Manuel de Figueiredo 12, 2350-771 Torres Novas</a></h6><p><span style="color: #ff99cc;">Clique no endereço para ser direcionado para o mapa.</span></p>								</div>
-				<div class="elementor-element elementor-element-9f242ac elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="9f242ac" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-					</div>
-		</div>
-				<div class="elementor-column elementor-col-33 elementor-inner-column elementor-element elementor-element-0512c8a" data-id="0512c8a" data-element_type="column" data-e-type="column" data-settings="{&quot;background_background&quot;:&quot;classic&quot;}">
-			<div class="elementor-widget-wrap elementor-element-populated">
-						<div class="elementor-element elementor-element-b3fd7af elementor-widget__width-auto elementor-widget elementor-widget-text-editor" data-id="b3fd7af" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6><span style="color: #ffffff;">Contatos</span></h6>								</div>
-				<div class="elementor-element elementor-element-40de9be elementor-widget elementor-widget-text-editor" data-id="40de9be" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6>FALE CONOSCO</h6>								</div>
-				<div class="elementor-element elementor-element-e142238 elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="e142238" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-				<div class="elementor-element elementor-element-c8ac691 elementor-widget elementor-widget-text-editor" data-id="c8ac691" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h5><a href="tel:+351 911 050 264">+351 911 050 264</a></h5>
-<a href="mailto:torresnovas@acaidarose.pt">torresnovas@acaidarose.pt</a>								</div>
-				<div class="elementor-element elementor-element-8309b01 elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="8309b01" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-				<div class="elementor-element elementor-element-1cc39d5 elementor-widget elementor-widget-text-editor" data-id="1cc39d5" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<p style="text-align: left;">Peça pelo Glovo<br /><a href="https://ufv9.adj.st?adjust_deeplink=glovoapp%3A%2F%2Fopen%3Flink_type%3Dstore%26store_id%3D504142&amp;adjust_t=s321jkn" target="_blank" rel="noopener"><img decoding="async" class="wp-image-286 alignleft" src="/wp-content/uploads/2025/07/glovo-500x500.png" alt="" width="107" height="107" srcset="/wp-content/uploads/2025/07/glovo-500x500.png 500w, /wp-content/uploads/2025/07/glovo-300x300.png 300w, /wp-content/uploads/2025/07/glovo-150x150.png 150w, /wp-content/uploads/2025/07/glovo-75x75.png 75w, /wp-content/uploads/2025/07/glovo-480x480.png 480w, /wp-content/uploads/2025/07/glovo.png 512w" sizes="(max-width:767px) 107px, 107px" /></a></p>								</div>
-				<div class="elementor-element elementor-element-01cbfee elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="01cbfee" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-					</div>
-		</div>
-					</div>
-		</section>
-				<section class="elementor-section elementor-inner-section elementor-element elementor-element-523c82e elementor-section-boxed elementor-section-height-default elementor-section-height-default" style="margin-top: 28px;" data-id="523c82e" data-element_type="section" data-e-type="section">
-						<div class="elementor-container elementor-column-gap-default">
-					<div class="elementor-column elementor-col-33 elementor-inner-column elementor-element elementor-element-98542aa" data-id="98542aa" data-element_type="column" data-e-type="column" data-settings="{&quot;background_background&quot;:&quot;classic&quot;}">
-			<div class="elementor-widget-wrap elementor-element-populated">
-						<div class="elementor-element elementor-element-3af069e elementor-widget__width-auto elementor-widget elementor-widget-text-editor" data-id="3af069e" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6><span style="color: #ffffff;">Horário</span></h6>								</div>
-				<div class="elementor-element elementor-element-afc6461 elementor-widget elementor-widget-text-editor" data-id="afc6461" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6>AVEIRO</h6>								</div>
-				<div class="elementor-element elementor-element-0608cd8 elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="0608cd8" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-				<div class="elementor-element elementor-element-4cb5c04 elementor-widget elementor-widget-text-editor" data-id="4cb5c04" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6>Segunda &#8211; Sábado</h6><p><span style="color: #ffa5ba;">11:00 &#8211; 20:00</span></p><h6>Domingo</h6><p><span style="color: #ffa5ba;">14:00 &#8211; 20:00</span></p>								</div>
-				<div class="elementor-element elementor-element-30cb60f elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="30cb60f" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-					</div>
-		</div>
-				<div class="elementor-column elementor-col-33 elementor-inner-column elementor-element elementor-element-e3855c3" data-id="e3855c3" data-element_type="column" data-e-type="column" data-settings="{&quot;background_background&quot;:&quot;classic&quot;}">
-			<div class="elementor-widget-wrap elementor-element-populated">
-						<div class="elementor-element elementor-element-a2d4f31 elementor-widget__width-auto elementor-widget elementor-widget-text-editor" data-id="a2d4f31" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<p>Endereço</p>								</div>
-				<div class="elementor-element elementor-element-0a75029 elementor-widget elementor-widget-text-editor" data-id="0a75029" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6>AVEIRO</h6>								</div>
-				<div class="elementor-element elementor-element-7045df0 elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="7045df0" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-				<div class="elementor-element elementor-element-88d9620 elementor-widget elementor-widget-text-editor" data-id="88d9620" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6><a tabindex="0" href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Ant%C3%B3nio+dos+Santos+L%C3%A9+8%2C+3810-121+Aveiro%2C+Portugal" target="_blank" rel="noopener">Rua António dos Santos Lé 8, 3810-121 Aveiro</a></h6><p><span style="color: #ff99cc;">Clique no endereço para ser direcionado para o mapa.</span></p>								</div>
-				<div class="elementor-element elementor-element-9f242ac elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="9f242ac" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-					</div>
-		</div>
-				<div class="elementor-column elementor-col-33 elementor-inner-column elementor-element elementor-element-0512c8a" data-id="0512c8a" data-element_type="column" data-e-type="column" data-settings="{&quot;background_background&quot;:&quot;classic&quot;}">
-			<div class="elementor-widget-wrap elementor-element-populated">
-						<div class="elementor-element elementor-element-b3fd7af elementor-widget__width-auto elementor-widget elementor-widget-text-editor" data-id="b3fd7af" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6><span style="color: #ffffff;">Contatos</span></h6>								</div>
-				<div class="elementor-element elementor-element-40de9be elementor-widget elementor-widget-text-editor" data-id="40de9be" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h6>AVEIRO</h6>								</div>
-				<div class="elementor-element elementor-element-e142238 elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="e142238" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-				<div class="elementor-element elementor-element-c8ac691 elementor-widget elementor-widget-text-editor" data-id="c8ac691" data-element_type="widget" data-e-type="widget" data-widget_type="text-editor.default">
-									<h5><a href="tel:+351963401674">+351 963 401 674</a></h5>
-<a href="mailto:aveiro@acaidarose.pt">aveiro@acaidarose.pt</a>								</div>
-				<div class="elementor-element elementor-element-8309b01 elementor-widget-divider--view-line elementor-widget elementor-widget-divider" data-id="8309b01" data-element_type="widget" data-e-type="widget" data-widget_type="divider.default">
-							<div class="elementor-divider">
-			<span class="elementor-divider-separator">
-						</span>
-		</div>
-						</div>
-					</div>
-		</div>
-					</div>
-		</section>
 				<section class="elementor-section elementor-inner-section elementor-element elementor-element-c7862fd elementor-section-boxed elementor-section-height-default elementor-section-height-default" data-id="c7862fd" data-element_type="section" data-e-type="section">
 						<div class="elementor-container elementor-column-gap-no">
 					<div class="elementor-column elementor-col-50 elementor-inner-column elementor-element elementor-element-10b93a3" data-id="10b93a3" data-element_type="column" data-e-type="column">
