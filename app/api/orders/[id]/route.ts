@@ -60,6 +60,40 @@ export async function PUT(
       ? body.paymentStatus
       : (body.status === 'PAID' || body.status === 'COMPLETED' ? 'PAID' : null)
 
+    const willBecomePaid =
+      paymentStatusVal === 'PAID' || body.status === 'PAID' || body.status === 'COMPLETED'
+    const wasAlreadyPaid =
+      existingOrder.paymentStatus === 'PAID' ||
+      existingOrder.status === 'PAID' ||
+      existingOrder.status === 'COMPLETED'
+    const effectivePaymentMethod = String(
+      body.paymentMethod || existingOrder.paymentMethod || ''
+    ).toUpperCase()
+
+    // Se o pedido for resgate de Voucher (POINTS) e estiver a ser confirmado agora,
+    // valida e queima o voucher atómicamente ANTES de marcar a comanda como PAID (gera Clearing B2B FIFO).
+    if (
+      willBecomePaid &&
+      !wasAlreadyPaid &&
+      effectivePaymentMethod === 'POINTS' &&
+      existingOrder.loyaltyVoucherCode
+    ) {
+      try {
+        const { loyaltyRepository } = await import('@/lib/repositories/loyaltyRepository')
+        await loyaltyRepository.redeemVoucherInPDV({
+          voucher_code: existingOrder.loyaltyVoucherCode,
+          tenant_id: existingOrder.tenantId,
+          order_id: id,
+          cashier_user_id: user.id,
+        })
+      } catch (voucherErr: any) {
+        return errorResponse(
+          voucherErr?.message || 'Voucher inválido, expirado ou já resgatado.',
+          400
+        )
+      }
+    }
+
     const res = await query(
       `UPDATE orders 
        SET status = COALESCE($2, status),
@@ -137,8 +171,29 @@ export async function PUT(
       } catch {}
     }
 
+    // Crédito automático e idempotente de Cashback quando comanda com @username / telemóvel é confirmada como PAID
+    let loyaltyPointsCredited = 0
+    let loyaltyUsername: string | null = updatedRow.loyalty_username || null
+    if (willBecomePaid && effectivePaymentMethod !== 'POINTS' && body.status !== 'CANCELLED') {
+      try {
+        const { creditLoyaltyPointsForPaidOrder } = await import('@/lib/services/orderLoyaltyService')
+        const creditOutcome = await creditLoyaltyPointsForPaidOrder(id, user.id)
+        if (creditOutcome.credited && creditOutcome.pointsCredited > 0) {
+          loyaltyPointsCredited = creditOutcome.pointsCredited
+          loyaltyUsername = creditOutcome.username || loyaltyUsername
+        }
+      } catch (loyaltyErr) {
+        console.warn('[Loyalty AutoCredit] Falha não-bloqueante ao creditar pontos:', loyaltyErr)
+      }
+    }
+
     const updated = await getOrderById(id)
-    return jsonResponse({ order: updated, message: 'Pedido e auditoria atualizados com sucesso' })
+    return jsonResponse({
+      order: updated,
+      loyaltyPointsCredited,
+      loyaltyUsername,
+      message: 'Pedido e auditoria atualizados com sucesso',
+    })
   } catch (err: any) {
     return errorResponse(err?.message || 'Erro ao atualizar pedido', 500)
   }

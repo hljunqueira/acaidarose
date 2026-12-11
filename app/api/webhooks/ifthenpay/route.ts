@@ -71,6 +71,14 @@ export async function POST(req: NextRequest) {
         await enqueueOrderPrintJobs(order.id, order.tenant_id).catch((e) => console.warn('[AutoPrint Webhook] Falha:', e))
       } catch {}
 
+      // Credita pontos de Cashback de forma idempotente se o pedido tiver cliente vinculado
+      try {
+        const { creditLoyaltyPointsForPaidOrder } = await import('@/lib/services/orderLoyaltyService')
+        await creditLoyaltyPointsForPaidOrder(order.id, null).catch((e) =>
+          console.warn('[Loyalty Webhook POST] Falha:', e)
+        )
+      } catch {}
+
       return NextResponse.json({
         success: true,
         message: 'Pagamento MB WAY confirmado e comanda despachada para a cozinha.',
@@ -131,6 +139,13 @@ export async function GET(req: NextRequest) {
           console.warn('[Ifthenpay Webhook GET] Aviso ao verificar chave anti-phishing:', authErr)
         }
       }
+
+      try {
+        const { creditLoyaltyPointsForPaidOrder } = await import('@/lib/services/orderLoyaltyService')
+        await creditLoyaltyPointsForPaidOrder(order.id, null).catch((e) =>
+          console.warn('[Loyalty Webhook GET] Falha:', e)
+        )
+      } catch {}
 
       return new NextResponse('OK', { status: 200 })
     }

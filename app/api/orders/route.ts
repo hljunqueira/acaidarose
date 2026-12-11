@@ -64,7 +64,7 @@ export async function GET(request: NextRequest) {
       const bagItem = items.find((it: any) => it.isBagItem || it.containerId === 'saco-transporte')
       const bagQuantity = bagItem ? Math.max(0, Number(bagItem.quantity) || 1) : 0
       const needBag = bagQuantity > 0
-      const bagFee = +(bagQuantity * 0.10).toFixed(2)
+      const bagFee = bagItem ? +(Number(bagItem.lineTotal) || 0).toFixed(2) : 0
 
       const notesStr = String(o.cancel_reason || o.notes || '')
       const isTakeaway =
@@ -90,6 +90,9 @@ export async function GET(request: NextRequest) {
         paymentMethod: o.payment_method || 'MBWAY',
         tableNumber: o.table_number,
         isTableOrder: o.is_table_order !== false,
+        loyaltyCustomerId: o.loyalty_customer_id || null,
+        loyaltyUsername: o.loyalty_username || null,
+        loyaltyVoucherCode: o.loyalty_voucher_code || null,
         consumptionType,
         isTakeaway,
         needBag,
@@ -139,6 +142,44 @@ export async function POST(request: NextRequest) {
       ? 'PAID'
       : 'PENDING'
 
+    // Resolver identificação de Cashback / Voucher no servidor (nunca credita em pedido PENDING)
+    let resolvedLoyaltyCustomerId: string | null = null
+    let resolvedLoyaltyUsername: string | null = null
+    let resolvedVoucherCode: string | null = null
+    const isPointsOrder = String(body.paymentMethod || '').toUpperCase() === 'POINTS'
+
+    if (isPointsOrder) {
+      const rawCode = String(body.voucherCode || body.loyaltyVoucherCode || '').trim().toUpperCase()
+      if (rawCode) resolvedVoucherCode = rawCode.slice(0, 40)
+    } else if (tenantId) {
+      try {
+        const { loyaltyRepository } = await import('@/lib/repositories/loyaltyRepository')
+        const storesCfg = await loyaltyRepository.getEnabledStoresConfig()
+        const cashbackActiveForStore = !(storesCfg.disabled_tenant_ids || []).includes(tenantId)
+        if (cashbackActiveForStore) {
+          const rawLogin = String(body.loyaltyUsername || '').trim()
+          const phoneFallback =
+            !rawLogin && body.customerPhone && String(body.customerPhone).replace(/\D/g, '').length >= 9
+              ? String(body.customerPhone).trim()
+              : ''
+          const lookupTerm = rawLogin
+            ? rawLogin.startsWith('@') || rawLogin.replace(/\D/g, '').length >= 9
+              ? rawLogin
+              : `@${rawLogin}`
+            : phoneFallback
+          if (lookupTerm) {
+            const found = await loyaltyRepository.findCustomerByLogin(lookupTerm)
+            if (found) {
+              resolvedLoyaltyCustomerId = found.id
+              resolvedLoyaltyUsername = found.username
+            }
+          }
+        }
+      } catch (loyaltyErr) {
+        console.warn('[POST /api/orders] Falha não-bloqueante ao resolver cliente Cashback:', loyaltyErr)
+      }
+    }
+
     const payload = {
       ...body,
       tenantId,
@@ -149,6 +190,9 @@ export async function POST(request: NextRequest) {
       isQRCode: isCustomerQRCode,
       channel: isCustomerQRCode ? 'QR_CODE' : (body.channel || 'POS'),
       paymentStatus: finalPaymentStatus,
+      loyaltyCustomerId: resolvedLoyaltyCustomerId,
+      loyaltyUsername: resolvedLoyaltyUsername,
+      loyaltyVoucherCode: resolvedVoucherCode,
     }
 
     // Se o pedido for associado a uma mesa física (esplanada/salão), valida no banco de dados se a mesa realmente existe na loja

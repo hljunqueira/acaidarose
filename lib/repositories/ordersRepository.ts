@@ -79,12 +79,14 @@ export async function createOrder(payload: any): Promise<Order> {
       id, tenant_id, cashier_id, cashier_name, customer_name, customer_phone, customer_nif,
       order_number, subtotal, vat_total, total, status, payment_method,
       payment_reference, is_table_order, table_number, items_json,
-      payment_status, is_qr_code, channel, created_at
+      payment_status, is_qr_code, channel,
+      loyalty_customer_id, loyalty_username, loyalty_voucher_code, created_at
     ) VALUES (
       $1, $2, $3, $4, $5, $6, $7,
       $8, $9, $10, $11, $12, $13,
       $14, $15, $16, $17,
-      $18, $19, $20, NOW()
+      $18, $19, $20,
+      $21, $22, $23, NOW()
     ) RETURNING *`,
     [
       orderId,
@@ -107,6 +109,9 @@ export async function createOrder(payload: any): Promise<Order> {
       paymentStatus,
       isQRCode,
       channel,
+      payload.loyaltyCustomerId || null,
+      payload.loyaltyUsername ? String(payload.loyaltyUsername).trim() : null,
+      payload.loyaltyVoucherCode ? String(payload.loyaltyVoucherCode).trim().toUpperCase() : null,
     ]
   )
 
@@ -176,6 +181,9 @@ export async function createOrder(payload: any): Promise<Order> {
     isTableOrder: row.is_table_order !== false,
     isQRCode: Boolean(row.is_qr_code ?? isQRCode),
     channel: row.channel || channel,
+    loyaltyCustomerId: row.loyalty_customer_id || null,
+    loyaltyUsername: row.loyalty_username || null,
+    loyaltyVoucherCode: row.loyalty_voucher_code || null,
     consumptionType,
     isTakeaway,
     needBag,
@@ -202,7 +210,7 @@ export async function getOrderById(id: string): Promise<Order | null> {
     const bagItem = items.find((it: any) => it.isBagItem || it.containerId === 'saco-transporte')
     const bagQuantity = bagItem ? Math.max(0, Number(bagItem.quantity) || 1) : 0
     const needBag = bagQuantity > 0
-    const bagFee = +(bagQuantity * 0.10).toFixed(2)
+    const bagFee = bagItem ? +(Number(bagItem.lineTotal) || 0).toFixed(2) : 0
 
     const notesStr = String(o.cancel_reason || o.notes || '')
     const isTakeaway =
@@ -235,6 +243,9 @@ export async function getOrderById(id: string): Promise<Order | null> {
       isTableOrder: o.is_table_order !== false,
       isQRCode: isQR,
       channel: o.channel || (isQR ? 'QR_CODE' : 'POS'),
+      loyaltyCustomerId: o.loyalty_customer_id || null,
+      loyaltyUsername: o.loyalty_username || null,
+      loyaltyVoucherCode: o.loyalty_voucher_code || null,
       consumptionType,
       isTakeaway,
       needBag,

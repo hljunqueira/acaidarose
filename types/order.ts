@@ -73,6 +73,9 @@ export interface Order {
   bagFee?: number
   isQRCode?: boolean
   channel?: string | null
+  loyaltyCustomerId?: string | null
+  loyaltyUsername?: string | null
+  loyaltyVoucherCode?: string | null
   notes?: string | null
   cancelledAt?: string | Date | null
   cancelReason?: string | null

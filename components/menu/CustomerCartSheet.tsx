@@ -88,6 +88,11 @@ export default function CustomerCartSheet({
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [customerNif, setCustomerNif] = useState('')
+  const [loyaltyUsername, setLoyaltyUsername] = useState('')
+  const [loyaltyLookupState, setLoyaltyLookupState] = useState<{
+    status: 'IDLE' | 'CHECKING' | 'FOUND' | 'NOT_FOUND'
+    firstName?: string
+  }>({ status: 'IDLE' })
   const [voucherCode, setVoucherCode] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<CustomerPaymentOption | ''>('')
   const [consumptionType, setConsumptionType] = useState<'DINE_IN' | 'TAKEAWAY'>('DINE_IN')
@@ -115,6 +120,50 @@ export default function CustomerCartSheet({
       setBagQuantity(0)
     }
   }
+
+  // Carrega último @username Cashback guardado no dispositivo do cliente
+  useEffect(() => {
+    if (!open) return
+    try {
+      const saved = localStorage.getItem('acaidarose_qr_loyalty_username')
+      if (saved && !loyaltyUsername) {
+        setLoyaltyUsername(saved)
+      }
+    } catch {}
+  }, [open])
+
+  // Validação instantânea (debounce 400ms) do @username Cashback sem expor PII/saldo
+  useEffect(() => {
+    if (!open || storeCashbackDisabled || paymentMethod === 'POINTS') {
+      setLoyaltyLookupState({ status: 'IDLE' })
+      return
+    }
+    const raw = loyaltyUsername.trim()
+    const cleanUser = raw.replace(/^@+/, '')
+    const digits = raw.replace(/\D/g, '')
+    if (cleanUser.length < 3 && digits.length < 9) {
+      setLoyaltyLookupState({ status: 'IDLE' })
+      return
+    }
+    setLoyaltyLookupState({ status: 'CHECKING' })
+    const timer = setTimeout(() => {
+      const qParam = digits.length >= 9 && !raw.startsWith('@') ? raw : `@${cleanUser}`
+      fetch(
+        `/api/loyalty/public/verify-customer?q=${encodeURIComponent(qParam)}&tenantId=${encodeURIComponent(tenantId || '')}`,
+        { cache: 'no-store' }
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (json?.found) {
+            setLoyaltyLookupState({ status: 'FOUND', firstName: json.first_name || '' })
+          } else {
+            setLoyaltyLookupState({ status: 'NOT_FOUND' })
+          }
+        })
+        .catch(() => setLoyaltyLookupState({ status: 'IDLE' }))
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [open, loyaltyUsername, storeCashbackDisabled, paymentMethod, tenantId])
 
   // Verifica se a loja atual participa do programa de Cashback
   useEffect(() => {
@@ -291,11 +340,20 @@ export default function CustomerCartSheet({
       }
       const paymentLabel = getPaymentMethodLabel()
 
+      const cleanLoyaltyUser = loyaltyUsername.trim()
+      if (!isPointsPayment && cleanLoyaltyUser) {
+        try {
+          localStorage.setItem('acaidarose_qr_loyalty_username', cleanLoyaltyUser)
+        } catch {}
+      }
+
       const payload = {
-        tenantId: tenantId || '11111111-1111-1111-1111-111111111111',
+        tenantId: tenantId || undefined,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim() || undefined,
         customerNif: customerNif.trim() || undefined,
+        loyaltyUsername: !isPointsPayment && !storeCashbackDisabled && cleanLoyaltyUser ? cleanLoyaltyUser : undefined,
+        voucherCode: isPointsPayment ? voucherCode.trim().toUpperCase() : undefined,
         tableNumber: isBalcao ? 'Balcão' : tableNumber ? String(tableNumber) : null,
         isTableOrder: Boolean(isTable && !isBalcao),
         paymentMethod: paymentMethod,
@@ -593,6 +651,14 @@ export default function CustomerCartSheet({
                     <span className="font-mono font-bold">{formatCurrency(submittedOrderSummary?.bagFee || 0)}</span>
                   </div>
                 )}
+
+                {createdOrder?.loyaltyUsername && (
+                  <div className="pt-2 border-t border-purple-100 dark:border-white/10 text-[11px] text-purple-900 dark:text-purple-200 font-semibold">
+                    {isEn
+                      ? `Cashback linked (${createdOrder.loyaltyUsername}): points will be credited once payment is confirmed at the counter.`
+                      : `Cashback vinculado (${createdOrder.loyaltyUsername}): os pontos serão creditados ao confirmar o pagamento no balcão.`}
+                  </div>
+                )}
               </div>
 
               <p className="text-[11px] text-slate-500 dark:text-purple-300/80 max-w-sm mx-auto">
@@ -717,6 +783,14 @@ export default function CustomerCartSheet({
                   <div className="flex items-center justify-between pt-1.5 border-t border-purple-100 dark:border-white/10 text-[11px] text-slate-600 dark:text-purple-200 font-medium">
                     <span>{submittedOrderSummary?.bagQuantity}x Saco de Transporte</span>
                     <span className="font-mono font-bold">{formatCurrency(submittedOrderSummary?.bagFee || 0)}</span>
+                  </div>
+                )}
+
+                {createdOrder?.loyaltyUsername && (
+                  <div className="pt-2 border-t border-purple-100 dark:border-white/10 text-[11px] text-purple-900 dark:text-purple-200 font-semibold">
+                    {isEn
+                      ? `Cashback linked (${createdOrder.loyaltyUsername}): points will be credited once payment is confirmed at the counter.`
+                      : `Cashback vinculado (${createdOrder.loyaltyUsername}): os pontos serão creditados ao confirmar o pagamento no balcão.`}
                   </div>
                 )}
               </div>
@@ -1043,6 +1117,50 @@ export default function CustomerCartSheet({
                       </div>
                     )}
 
+                    {/* Campo @username Cashback (Opcional — apenas em pagamentos normais quando loja participa) */}
+                    {!isPointsPayment && !storeCashbackDisabled && (
+                      <div className="space-y-1 pt-1 animate-in fade-in duration-150">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
+                            {isEn ? 'Cashback @username (Optional):' : '@username Cashback (Opcional):'}
+                          </label>
+                          <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/50 px-2 py-0.5 rounded-md">
+                            Acumular Pontos
+                          </span>
+                        </div>
+                        <input
+                          type="text"
+                          value={loyaltyUsername}
+                          onChange={(e) => setLoyaltyUsername(e.target.value)}
+                          onFocus={handleFieldFocus}
+                          placeholder={isEn ? 'Ex: @yourname' : 'Ex: @seuutilizador'}
+                          maxLength={60}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          className="w-full h-11 px-3.5 rounded-xl bg-white border border-purple-200 dark:bg-white/5 dark:border-white/15 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none"
+                        />
+                        {loyaltyLookupState.status === 'CHECKING' && (
+                          <p className="text-[10.5px] text-slate-500 dark:text-purple-300/70">
+                            {isEn ? 'Checking account...' : 'A verificar conta Cashback...'}
+                          </p>
+                        )}
+                        {loyaltyLookupState.status === 'FOUND' && (
+                          <p className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            {isEn
+                              ? `Account confirmed${loyaltyLookupState.firstName ? `: ${loyaltyLookupState.firstName}` : ''}. Points will be credited upon payment at the counter.`
+                              : `Conta confirmada${loyaltyLookupState.firstName ? `: ${loyaltyLookupState.firstName}` : ''}. Os pontos entram ao pagar no balcão.`}
+                          </p>
+                        )}
+                        {loyaltyLookupState.status === 'NOT_FOUND' && (
+                          <p className="text-[10.5px] text-amber-700 dark:text-amber-400">
+                            {isEn
+                              ? 'Account not found. Check your @username in the Açaí da Rose Cashback app.'
+                              : '@username não encontrado. Verifica na app Açaí da Rose Cashback.'}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     {/* Campo Código do Voucher (App Cashback) */}
                     {isPointsPayment && (
                       <div className="space-y-1 pt-1 animate-in fade-in duration-150">
@@ -1154,7 +1272,7 @@ export default function CustomerCartSheet({
       <CustomerRatingModal
         open={feedbackModalOpen}
         onOpenChange={setFeedbackModalOpen}
-        tenantId={tenantId || '11111111-1111-1111-1111-111111111111'}
+        tenantId={tenantId || ''}
         orderId={createdOrder?.id || null}
         initialTable={tableNumber ? String(tableNumber) : null}
         initialCustomerName={customerName}

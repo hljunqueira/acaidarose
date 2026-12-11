@@ -434,24 +434,26 @@ export default function QRCodeOrdersAdmin({ tenantId, onOpenPDV, onOpenHistory }
     }
   }
 
-  // Confirmação de Pagamento no Balcão (Dinheiro / Cartão Físico)
+  // Confirmação de Pagamento no Balcão (preserva POINTS/Voucher, MB WAY, Multibanco ou Dinheiro)
   const handleConfirmCounterPayment = async (order: Order) => {
     try {
+      const preservedMethod = order.paymentMethod || 'CASH'
       const res = await authFetch(`/api/orders/${order.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           paymentStatus: 'PAID',
-          paymentMethod: 'CASH',
+          paymentMethod: preservedMethod,
           status: 'PREPARING',
         }),
       })
-      if (!res.ok) throw new Error('Falha ao registrar pagamento')
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(json?.error || 'Falha ao registrar pagamento')
 
       const updatedOrder: Order = {
         ...order,
         paymentStatus: 'PAID',
-        paymentMethod: 'CASH',
+        paymentMethod: preservedMethod,
         status: 'PREPARING',
       }
 
@@ -459,7 +461,10 @@ export default function QRCodeOrdersAdmin({ tenantId, onOpenPDV, onOpenHistory }
         prev.map((o) => (o.id === order.id ? updatedOrder : o))
       )
       setSelectedOrderForItems(null)
-      toast.success(`✓ Pagamento do Ticket #${order.orderNumber || 100} (${order.customerName || 'Cliente'}) confirmado no caixa! Pedido em Preparação.`)
+      toast.success(`Pagamento do Ticket #${order.orderNumber || 100} (${order.customerName || 'Cliente'}) confirmado no caixa. Pedido em Preparação.`)
+      if (json?.loyaltyPointsCredited > 0) {
+        toast.success(`+${json.loyaltyPointsCredited} pts de Cashback creditados${json.loyaltyUsername ? ` em ${json.loyaltyUsername}` : ''}.`)
+      }
 
       // Marca o pedido como impresso
       printedOrdersSetRef.current.add(order.id)
@@ -992,6 +997,16 @@ export default function QRCodeOrdersAdmin({ tenantId, onOpenPDV, onOpenHistory }
                               </span>
                             )}
                           </div>
+                          {order.loyaltyUsername && (
+                            <div className="mt-0.5 text-[10px] font-bold text-purple-700 dark:text-purple-300">
+                              Cashback: {order.loyaltyUsername}
+                            </div>
+                          )}
+                          {order.loyaltyVoucherCode && (
+                            <div className="mt-0.5 text-[10px] font-mono font-bold text-fuchsia-700 dark:text-pink-300">
+                              Voucher: {order.loyaltyVoucherCode}
+                            </div>
+                          )}
                         </td>
 
                         {/* Etapa Atual com Seletor Rápido */}

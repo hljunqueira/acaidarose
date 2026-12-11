@@ -346,10 +346,11 @@ export default function TableCheckoutDetail({
           }),
         })
       } else {
-        // Atualizar os pedidos pendentes da mesa para PAID
+        // Atualizar os pedidos pendentes da mesa para PAID (usando authFetch para enviar Bearer token)
+        const authFetch = useAuthStore.getState().authFetch
         for (const ord of tableOrders) {
           if (!isOrderPaid(ord)) {
-            await fetch(`/api/orders/${ord.id}`, {
+            await authFetch(`/api/orders/${ord.id}`, {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -366,11 +367,12 @@ export default function TableCheckoutDetail({
         }
       }
 
-      // 2. Creditar pontos de Cashback se cliente fidelidade foi identificado
+      // 2. Creditar pontos de Cashback apenas para itens de pedidos ainda não vinculados via QR Code (zero duplo crédito)
       if (options?.loyaltyCustomerId && method !== 'POINTS') {
+        const uncreditedOrders = tableOrders.filter((o: any) => !o.loyaltyCustomerId && !o.loyaltyUsername)
         const sourceItems =
           tableOrders.length > 0
-            ? tableOrders.flatMap((o: any) => (Array.isArray(o.items) ? o.items : []))
+            ? uncreditedOrders.flatMap((o: any) => (Array.isArray(o.items) ? o.items : []))
             : Array.isArray(table.items)
               ? table.items
               : []
@@ -382,28 +384,30 @@ export default function TableCheckoutDetail({
             line_total: Number(it.lineTotal || 0),
           }))
         const tableSessionKey = (table as any).openedAt || (table as any).updatedAt || `${sourceItems.length}_${total}`
-        try {
-          const authFetch = useAuthStore.getState().authFetch
-          const creditRes = await authFetch('/api/pdv/loyalty/credit', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-idempotency-key': `TABLE_CLOSE_${table.id}_${tableSessionKey}`,
-            },
-            body: JSON.stringify({
-              tenant_id: table.tenantId,
-              customer_id: options.loyaltyCustomerId,
-              items: realTableItems,
-            }),
-          })
-          const creditJson = await creditRes.json()
-          if (creditRes.ok && creditJson?.pointsCredited > 0) {
-            toast.success(
-              `+${creditJson.pointsCredited} pts creditados em ${options.loyaltyCustomerName || customer.name} (Saldo: ${creditJson.newBalance} pts)`
-            )
+        if (realTableItems.length > 0) {
+          try {
+            const authFetch = useAuthStore.getState().authFetch
+            const creditRes = await authFetch('/api/pdv/loyalty/credit', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-idempotency-key': `TABLE_CLOSE_${table.id}_${tableSessionKey}`,
+              },
+              body: JSON.stringify({
+                tenant_id: table.tenantId,
+                customer_id: options.loyaltyCustomerId,
+                items: realTableItems,
+              }),
+            })
+            const creditJson = await creditRes.json()
+            if (creditRes.ok && creditJson?.pointsCredited > 0) {
+              toast.success(
+                `+${creditJson.pointsCredited} pts creditados em ${options.loyaltyCustomerName || customer.name} (Saldo: ${creditJson.newBalance} pts)`
+              )
+            }
+          } catch {
+            // Não bloqueia fecho da mesa
           }
-        } catch {
-          // Não bloqueia fecho da mesa
         }
       }
 
