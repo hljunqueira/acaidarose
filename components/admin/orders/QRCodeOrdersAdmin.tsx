@@ -977,7 +977,11 @@ export default function QRCodeOrdersAdmin({ tenantId, onOpenPDV, onOpenHistory }
                             className="text-xs font-bold text-purple-700 dark:text-pink-400 hover:underline cursor-pointer flex items-center gap-1"
                           >
                             <span>{items.length} {items.length === 1 ? 'item' : 'itens'}</span>
-                            <span className="text-[10px] text-muted-foreground">({items[0]?.container?.name || 'Açaí'})</span>
+                            {(items[0]?.container?.name || (items[0] as any)?.containerName || (items[0] as any)?.productName || (items[0] as any)?.name) && (
+                              <span className="text-[10px] text-muted-foreground">
+                                ({items[0]?.container?.name || (items[0] as any)?.containerName || (items[0] as any)?.productName || (items[0] as any)?.name})
+                              </span>
+                            )}
                           </button>
                         </td>
 
@@ -1233,7 +1237,7 @@ export default function QRCodeOrdersAdmin({ tenantId, onOpenPDV, onOpenHistory }
                               order.items.slice(0, 2).map((item, i) => (
                                 <div key={i} className="flex justify-between items-center gap-1 text-[10.5px]">
                                   <span className="truncate font-semibold min-w-0">
-                                    {item.quantity || 1}x {item.containerName || item.container?.name || 'Açaí'}
+                                    {item.quantity || 1}x {item.container?.name || (item as any).containerName || (item as any).productName || (item as any).name || ''}
                                   </span>
                                   <span className="font-bold text-purple-700 dark:text-pink-300 ml-1 shrink-0 font-mono text-[10px]">
                                     {formatCurrency(item.lineTotal || 0)}
@@ -1241,7 +1245,7 @@ export default function QRCodeOrdersAdmin({ tenantId, onOpenPDV, onOpenHistory }
                                 </div>
                               ))
                             ) : (
-                              <div className="font-semibold text-[10.5px]">1x Açaí Personalizado</div>
+                              <div className="font-semibold text-[10.5px] text-muted-foreground">—</div>
                             )}
                             {order.items && order.items.length > 2 && (
                               <div className="text-[9px] text-purple-600/70 dark:text-purple-300/60 font-medium">

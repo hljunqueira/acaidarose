@@ -266,7 +266,7 @@ export default function KitchenOrderPrintModal({
                           {it.quantity || 1}X
                         </span>
                         <span className="leading-snug flex-1">
-                          {it.containerName || it.container?.name || 'Taça de Açaí'}
+                          {it.container?.name || it.containerName || it.productName || it.name || ''}
                         </span>
                         {(it.packagingType === 'CAIXA' || it.containerFormat === 'CAIXA' || (it.containerName || it.container?.name || '').toLowerCase().includes('caixa')) && (
                           <span className="bg-black text-white px-1.5 py-0.5 text-[11px] font-black rounded-xs whitespace-nowrap">

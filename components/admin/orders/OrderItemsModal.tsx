@@ -158,7 +158,7 @@ export default function OrderItemsModal({
                 >
                   <div className="flex items-center justify-between font-black text-purple-950 dark:text-white">
                     <span className="text-sm">
-                      {item.quantity || 1}x {item.containerName || item.container?.name || 'Açaí'}
+                      {item.quantity || 1}x {item.container?.name || item.containerName || item.productName || item.name || ''}
                     </span>
                     <span className="font-mono text-purple-700 dark:text-pink-300 font-bold">
                       {formatCurrency(item.lineTotal || item.unitPrice || 0)}

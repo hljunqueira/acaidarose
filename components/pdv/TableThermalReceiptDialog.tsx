@@ -147,7 +147,7 @@ export default function TableThermalReceiptDialog({
             <div className="py-2 space-y-2">
               {items.map((it: any, idx) => {
                 const isBag = it.isBagItem || it.id === 'bag-item' || it.containerId === 'saco-transporte'
-                const itemName = isBag ? 'Saco de Transporte' : (it.container?.name || it.containerName || 'Taça de Açaí')
+                const itemName = isBag ? 'Saco de Transporte' : (it.container?.name || it.containerName || it.productName || it.name || '')
                 const qty = it.quantity || 1
 
                 return (

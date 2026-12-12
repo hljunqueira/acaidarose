@@ -42,6 +42,12 @@ interface OrderItemDetail {
   containerName?: string
   productName?: string
   name?: string
+  container?: {
+    id?: string
+    name?: string
+    size?: string
+    weightGrams?: number
+  }
   size?: string
   quantity: number
   unitPrice?: number
@@ -51,6 +57,17 @@ interface OrderItemDetail {
   bases?: OrderItemOption[]
   toppings?: OrderItemOption[]
   notes?: string
+}
+
+function getOrderItemName(it?: OrderItemDetail): string {
+  if (!it) return ''
+  return String(
+    it.container?.name ||
+      it.containerName ||
+      it.productName ||
+      it.name ||
+      (it.isBagItem ? 'Saco de Transporte' : '')
+  ).trim()
 }
 
 interface HistoryOrder {
@@ -501,7 +518,7 @@ export default function OrderHistoryAdminView({
         // Resumo dos nomes dos produtos com quantidade e preço
         const productsSummary = orderItems
           .map((it) => {
-            const name = it.containerName || it.productName || it.name || 'Produto'
+            const name = getOrderItemName(it)
             const sizeStr = it.size ? ` (${it.size})` : ''
             const price = Number(it.lineTotal || Number(it.unitPrice || it.price || 0) * (it.quantity || 1))
               .toFixed(2)
@@ -531,7 +548,7 @@ export default function OrderHistoryAdminView({
         // Detalhamento individual completo com estrutura legível
         const detailedDescription = orderItems
           .map((it, idx) => {
-            const name = it.containerName || it.productName || it.name || 'Produto'
+            const name = getOrderItemName(it)
             const sizeStr = it.size ? ` (${it.size})` : ''
             const linePrice = Number(it.lineTotal || Number(it.unitPrice || it.price || 0) * (it.quantity || 1))
               .toFixed(2)
@@ -910,7 +927,7 @@ export default function OrderHistoryAdminView({
                 orders.map((o) => {
                   const isCancelled = o.status === 'CANCELLED'
                   const totalItems = o.items.reduce((s, it) => s + (it.quantity || 1), 0)
-                  const firstItemName = o.items[0]?.containerName || o.items[0]?.productName || o.items[0]?.name || 'Taça de Açaí'
+                  const itemsSummary = o.items.map((it) => getOrderItemName(it)).filter(Boolean).join(', ') || '—'
 
                   return (
                     <tr
@@ -972,8 +989,8 @@ export default function OrderHistoryAdminView({
 
                       {/* Resumo dos Itens */}
                       <td className="py-3 px-4">
-                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate max-w-[180px]" title={firstItemName}>
-                          {firstItemName}
+                        <div className="text-xs font-semibold text-slate-900 dark:text-white truncate max-w-[220px]" title={itemsSummary}>
+                          {itemsSummary}
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-purple-300/80">
                           {totalItems} {totalItems === 1 ? 'item' : 'itens'} no pedido
@@ -1157,7 +1174,7 @@ export default function OrderHistoryAdminView({
 
                 <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                   {selectedOrder.items.map((it, idx) => {
-                    const itemName = it.containerName || it.productName || it.name || 'Taça'
+                    const itemName = getOrderItemName(it)
                     const unitPrice = Number(it.unitPrice || it.price || 0)
                     const lineTotal = Number(it.lineTotal || unitPrice * (it.quantity || 1))
 

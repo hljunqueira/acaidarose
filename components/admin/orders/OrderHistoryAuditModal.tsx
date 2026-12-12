@@ -194,7 +194,7 @@ export default function OrderHistoryAuditModal({
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-black text-foreground">
-                          {item.containerName || item.container?.name || 'Açaí Personalizado'}
+                          {item.container?.name || item.containerName || item.productName || item.name || ''}
                         </span>
                         <Badge variant="secondary" className="text-[10px] font-bold py-0 px-1.5">
                           1x
@@ -247,11 +247,8 @@ export default function OrderHistoryAuditModal({
             ) : (
               <div className="p-3.5 rounded-2xl border border-gray-100 bg-white border-l-4 border-l-purple-600 flex items-center justify-between">
                 <div>
-                  <div className="text-xs font-black text-foreground">
-                    1x Açaí Personalizado Especial
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    Comanda emitida digitalmente
+                  <div className="text-xs font-black text-muted-foreground">
+                    Sem itens registados na comanda
                   </div>
                 </div>
                 <span className="text-xs font-black text-foreground">
