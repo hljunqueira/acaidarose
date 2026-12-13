@@ -212,7 +212,7 @@ export function useLoyalty() {
     rewards: rewardsQuery.data?.rewards || [],
     campaign: rewardsQuery.data?.campaign || null,
     campaigns: rewardsQuery.data?.campaigns || [],
-    referralConfig: rewardsQuery.data?.referral ?? { enabled: false, bonus_points: 10 },
+    referralConfig: rewardsQuery.data?.referral ?? { enabled: false, bonus_points: 0 },
     isLoadingRewards: rewardsQuery.isLoading,
     isRefetchingRewards: rewardsQuery.isRefetching,
     isErrorRewards: rewardsQuery.isError,

@@ -97,25 +97,22 @@ export default function HomeScreen() {
     }
   };
 
-  const pointsPerEuro = loyaltySettings?.points_rate?.points_per_euro ?? 1;
+  const birthdayBonusPts = Number(loyaltySettings?.birthday?.bonus_points ?? 0);
   const showBirthdayPrompt = Boolean(
-    loyaltySettings?.birthday?.enabled && customer && !customer.birth_date
+    loyaltySettings?.birthday?.enabled && birthdayBonusPts > 0 && customer && !customer.birth_date
   );
-  const birthdayBonusPts = loyaltySettings?.birthday?.bonus_points ?? 20;
-  const howItWorksEnabled = loyaltySettings?.how_it_works?.enabled !== false;
+  const howItWorksEnabled = loyaltySettings?.how_it_works?.enabled === true;
   const howItWorksTitle =
     loyaltySettings?.how_it_works?.title?.trim() || t('howItWorksTitle');
-  const howItWorksSteps =
-    Array.isArray(loyaltySettings?.how_it_works?.steps) &&
-    loyaltySettings.how_it_works.steps.length > 0
-      ? loyaltySettings.how_it_works.steps
-      : [
-          t('howItWorksStep1'),
-          t('howItWorksStep2', { rate: pointsPerEuro }),
-          t('howItWorksStep3'),
-        ];
+  const howItWorksSteps = Array.isArray(loyaltySettings?.how_it_works?.steps)
+    ? loyaltySettings.how_it_works.steps.map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
   const showHowItWorks =
-    howItWorksEnabled && !isLoadingTransactions && balance === 0 && transactions.length === 0;
+    howItWorksEnabled &&
+    howItWorksSteps.length > 0 &&
+    !isLoadingTransactions &&
+    balance === 0 &&
+    transactions.length === 0;
 
   // Prioriza prémios já desbloqueados; se ainda não houver nenhum, mostra progresso para o mais próximo
   const { nextReward, unlockedRewardsCount } = useMemo(() => {

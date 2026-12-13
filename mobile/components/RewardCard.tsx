@@ -13,20 +13,30 @@ interface RewardCardProps {
   userBalance: number;
   onRedeem: (rewardId: string) => void;
   isRedeeming?: boolean;
+  disabledByVacation?: boolean;
+  vacationLabel?: string;
 }
 
-export function RewardCard({ reward, userBalance, onRedeem, isRedeeming }: RewardCardProps) {
+export function RewardCard({
+  reward,
+  userBalance,
+  onRedeem,
+  isRedeeming,
+  disabledByVacation = false,
+  vacationLabel,
+}: RewardCardProps) {
   const haptics = useHaptics();
   const { t } = useLanguage();
   const cost = Math.max(1, reward.points_cost || 1);
   const canAfford = userBalance >= reward.points_cost;
+  const isActionable = canAfford && !disabledByVacation;
   const progressRatio = Math.min(1, Math.max(0, userBalance / cost));
   const progressPct = Math.round(progressRatio * 100);
   const pointsRemaining = Math.max(0, reward.points_cost - userBalance);
   const imageUri = resolveMediaUrl(reward.image_url);
 
   const handlePress = () => {
-    if (canAfford && !isRedeeming) {
+    if (isActionable && !isRedeeming) {
       haptics.success();
       onRedeem(reward.id);
     }
@@ -114,9 +124,9 @@ export function RewardCard({ reward, userBalance, onRedeem, isRedeeming }: Rewar
       </View>
 
       <TouchableOpacity
-        style={[styles.button, canAfford ? styles.buttonActive : styles.buttonDisabled]}
+        style={[styles.button, isActionable ? styles.buttonActive : styles.buttonDisabled]}
         onPress={handlePress}
-        disabled={!canAfford || isRedeeming}
+        disabled={!isActionable || isRedeeming}
         activeOpacity={0.85}
         accessibilityRole="button"
       >
@@ -124,7 +134,7 @@ export function RewardCard({ reward, userBalance, onRedeem, isRedeeming }: Rewar
           <ActivityIndicator size="small" color={Colors.textInverse} />
         ) : (
           <View style={styles.buttonInner}>
-            {canAfford ? (
+            {isActionable ? (
               <Gift size={16} color={Colors.textInverse} />
             ) : (
               <Lock size={15} color={Colors.textMuted} />
@@ -132,10 +142,12 @@ export function RewardCard({ reward, userBalance, onRedeem, isRedeeming }: Rewar
             <Text
               style={[
                 styles.buttonText,
-                canAfford ? styles.buttonTextActive : styles.buttonTextDisabled,
+                isActionable ? styles.buttonTextActive : styles.buttonTextDisabled,
               ]}
             >
-              {canAfford
+              {disabledByVacation
+                ? vacationLabel || t('vacationRedeemBtn')
+                : canAfford
                 ? `${t('readyToRedeemBtn')} (${reward.points_cost} pts)`
                 : t('lockedBtn', { n: reward.points_cost })}
             </Text>

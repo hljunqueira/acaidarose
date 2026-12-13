@@ -2,7 +2,7 @@
   "expo": {
     "name": "Acai da Rose Cashback",
     "slug": "acaidarose",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "acaidarose",
@@ -15,7 +15,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "pt.acaidarose.fidelidade",
-      "buildNumber": "4",
+      "buildNumber": "5",
       "infoPlist": {
         "CFBundleDisplayName": "Açaí da Rose",
         "ITSAppUsesNonExemptEncryption": false,
@@ -61,7 +61,7 @@
       ]
     },
     "android": {
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#4A0E4E"

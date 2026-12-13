@@ -1,20 +1,18 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Colors } from '@/constants/Colors';
 import { SubPageHeader } from '@/components/SubPageHeader';
 import { useLanguage } from '@/hooks/useLanguage';
-import { TERMS_CONTENT } from '@/constants/LegalContent';
 import { api } from '@/services/api';
 import { CheckCircle2 } from 'lucide-react-native';
 
 export default function TermosTabScreen() {
   const router = useRouter();
-  const { language, t } = useLanguage();
-  const doc = TERMS_CONTENT[language] || TERMS_CONTENT.PT;
+  const { t } = useLanguage();
 
-  const { data: settingsData } = useQuery({
+  const { data: settingsData, isLoading } = useQuery({
     queryKey: ['loyalty_settings_content'],
     queryFn: async () => {
       const res = await api.get('/api/loyalty/settings');
@@ -38,22 +36,18 @@ export default function TermosTabScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {customTerms ? (
+        {isLoading ? (
+          <View style={styles.section}>
+            <ActivityIndicator size="small" color={Colors.primary} />
+          </View>
+        ) : customTerms ? (
           <View style={styles.section}>
             <Text style={styles.sectionText}>{customTerms}</Text>
           </View>
         ) : (
-          <>
-            <Text style={styles.lastUpdate}>{doc.lastUpdate}</Text>
-            <Text style={styles.paragraph}>{doc.intro}</Text>
-
-            {doc.sections.map((section) => (
-              <View key={section.title} style={styles.section}>
-                <Text style={styles.sectionTitle}>{section.title}</Text>
-                <Text style={styles.sectionText}>{section.body}</Text>
-              </View>
-            ))}
-          </>
+          <View style={styles.section}>
+            <Text style={styles.sectionText}>{t('contentUnavailable')}</Text>
+          </View>
         )}
 
         <TouchableOpacity

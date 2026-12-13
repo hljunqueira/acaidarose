@@ -1,12 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useNavigation } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { api } from '@/services/api';
-import { TERMS_CONTENT } from '@/constants/LegalContent';
 import { Colors } from '@/constants/Colors';
 import { ModalHeader } from '@/components/ModalHeader';
 import { FileText, CheckCircle2 } from 'lucide-react-native';
@@ -16,11 +15,10 @@ export default function TermosModal() {
   const router = useRouter();
   const navigation = useNavigation();
   const { customer } = useAuth();
-  const { language, t } = useLanguage();
-  const doc = TERMS_CONTENT[language] || TERMS_CONTENT.PT;
+  const { t } = useLanguage();
   const fallback = customer ? '/(tabs)/perfil' : '/(auth)/registo';
 
-  const { data: customTerms } = useQuery({
+  const { data: customTerms, isLoading } = useQuery({
     queryKey: ['loyalty_settings_terms_modal'],
     queryFn: async () => {
       const res = await api.get('/api/loyalty/settings');
@@ -67,21 +65,18 @@ export default function TermosModal() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.lastUpdate}>{doc.lastUpdate}</Text>
-        {customTerms ? (
+        {isLoading ? (
+          <View style={styles.section}>
+            <ActivityIndicator size="small" color={Colors.primary} />
+          </View>
+        ) : customTerms ? (
           <View style={styles.section}>
             <Text style={styles.sectionText}>{customTerms}</Text>
           </View>
         ) : (
-          <>
-            <Text style={styles.paragraph}>{doc.intro}</Text>
-            {doc.sections.map((section) => (
-              <View key={section.title} style={styles.section}>
-                <Text style={styles.sectionTitle}>{section.title}</Text>
-                <Text style={styles.sectionText}>{section.body}</Text>
-              </View>
-            ))}
-          </>
+          <View style={styles.section}>
+            <Text style={styles.sectionText}>{t('contentUnavailable')}</Text>
+          </View>
         )}
 
         <TouchableOpacity style={styles.acceptButton} onPress={handleClose} activeOpacity={0.85}>

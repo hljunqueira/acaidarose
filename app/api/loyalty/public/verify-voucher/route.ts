@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db/postgres';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
+import { getActiveVacationNotice } from '@/lib/utils/storeVacation';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,6 +58,23 @@ export async function GET(request: NextRequest) {
       if ((storesCfg.disabled_tenant_ids || []).includes(tenantId)) {
         return NextResponse.json(
           { valid: false, reason: 'DISABLED', message: 'Esta loja não participa no programa de Cashback.' },
+          { status: 200 }
+        );
+      }
+
+      const tenantRes = await query(
+        `SELECT name, opening_hours FROM tenants WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+        [tenantId]
+      );
+      const tenantRow = tenantRes.rows[0];
+      const vacationNotice = getActiveVacationNotice(tenantRow?.opening_hours);
+      if (vacationNotice) {
+        return NextResponse.json(
+          {
+            valid: false,
+            reason: 'STORE_VACATION',
+            message: `Esta loja encontra-se em férias de ${vacationNotice.startFormatted} a ${vacationNotice.endFormatted}. O resgate de vouchers está temporariamente indisponível.`,
+          },
           { status: 200 }
         );
       }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db/postgres';
 import { loyaltyRepository } from '@/lib/repositories/loyaltyRepository';
 import { loyaltyAuth } from '@/lib/services/loyaltyAuth';
+import { getActiveVacationNotice } from '@/lib/utils/storeVacation';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,6 +55,21 @@ export async function POST(request: NextRequest) {
     if ((storesCfg.disabled_tenant_ids || []).includes(targetTenantId)) {
       return NextResponse.json(
         { error: 'A loja selecionada não participa atualmente do programa de Cashback.' },
+        { status: 403 }
+      );
+    }
+
+    const tenantRes = await query(
+      `SELECT name, opening_hours FROM tenants WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+      [targetTenantId]
+    );
+    const tenantRow = tenantRes.rows[0];
+    const vacationNotice = getActiveVacationNotice(tenantRow?.opening_hours);
+    if (vacationNotice) {
+      return NextResponse.json(
+        {
+          error: `A loja ${tenantRow?.name || ''} encontra-se em férias de ${vacationNotice.startFormatted} a ${vacationNotice.endFormatted}. Seleciona outra loja aberta ou aguarda o regresso para resgatar prémios.`,
+        },
         { status: 403 }
       );
     }

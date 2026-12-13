@@ -53,12 +53,6 @@ import {
   Receipt,
 } from 'lucide-react-native';
 
-const FAQ_KEYS = [
-  { id: 'validity', qKey: 'faq1Q' as const, aKey: 'faq1A' as const },
-  { id: 'earn', qKey: 'faq2Q' as const, aKey: 'faq2A' as const },
-  { id: 'redeem', qKey: 'faq3Q' as const, aKey: 'faq3A' as const },
-];
-
 export default function ProfileScreen() {
   const router = useRouter();
   const haptics = useHaptics();
@@ -100,10 +94,10 @@ export default function ProfileScreen() {
   });
 
   const contentConfig = settingsData?.content;
+  const birthdayBonusPts = Number(settingsData?.birthday?.bonus_points ?? 0);
   const showBirthdayPrompt = Boolean(
-    settingsData?.birthday?.enabled && customer && !customer.birth_date
+    settingsData?.birthday?.enabled && birthdayBonusPts > 0 && customer && !customer.birth_date
   );
-  const birthdayBonusPts = settingsData?.birthday?.bonus_points ?? 20;
   const appVersion = Constants.expoConfig?.version || '1.0.0';
 
   const handleManualRefresh = async () => {
@@ -590,54 +584,47 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Dúvidas Frequentes (FAQ) */}
-        <Text style={styles.groupLabel}>{t('faqSection').toUpperCase()}</Text>
-        <View style={styles.faqList}>
-          {(dynamicFaq
-            ? dynamicFaq.map((item) => ({
-                id: item.id,
-                question: item.question,
-                answer: item.answer,
-              }))
-            : FAQ_KEYS.map((item) => ({
-                id: item.id,
-                question: t(item.qKey),
-                answer: t(item.aKey),
-              }))
-          ).map((item, idx) => {
-            const isOpen = openFaqId === item.id;
-            return (
-              <TouchableOpacity
-                key={item.id}
-                style={styles.faqCard}
-                onPress={() => {
-                  haptics.light();
-                  setOpenFaqId(isOpen ? null : item.id);
-                }}
-                activeOpacity={0.75}
-              >
-                <View style={styles.faqHeaderRow}>
-                  <View style={styles.faqIconCircle}>
-                    {idx % 3 === 0 ? (
-                      <Clock size={16} color={Colors.primary} />
-                    ) : idx % 3 === 1 ? (
-                      <QrCode size={16} color={Colors.primary} />
-                    ) : (
-                      <Gift size={16} color={Colors.success} />
-                    )}
-                  </View>
-                  <Text style={styles.faqQuestion}>{item.question}</Text>
-                  {isOpen ? (
-                    <ChevronUp size={18} color={Colors.textMuted} />
-                  ) : (
-                    <ChevronDown size={18} color={Colors.textMuted} />
-                  )}
-                </View>
-                {isOpen && <Text style={styles.faqAnswer}>{item.answer}</Text>}
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        {/* Dúvidas Frequentes (FAQ) — somente dados reais do banco */}
+        {dynamicFaq && dynamicFaq.length > 0 && (
+          <>
+            <Text style={styles.groupLabel}>{t('faqSection').toUpperCase()}</Text>
+            <View style={styles.faqList}>
+              {dynamicFaq.map((item, idx) => {
+                const isOpen = openFaqId === item.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={styles.faqCard}
+                    onPress={() => {
+                      haptics.light();
+                      setOpenFaqId(isOpen ? null : item.id);
+                    }}
+                    activeOpacity={0.75}
+                  >
+                    <View style={styles.faqHeaderRow}>
+                      <View style={styles.faqIconCircle}>
+                        {idx % 3 === 0 ? (
+                          <Clock size={16} color={Colors.primary} />
+                        ) : idx % 3 === 1 ? (
+                          <QrCode size={16} color={Colors.primary} />
+                        ) : (
+                          <Gift size={16} color={Colors.success} />
+                        )}
+                      </View>
+                      <Text style={styles.faqQuestion}>{item.question}</Text>
+                      {isOpen ? (
+                        <ChevronUp size={18} color={Colors.textMuted} />
+                      ) : (
+                        <ChevronDown size={18} color={Colors.textMuted} />
+                      )}
+                    </View>
+                    {isOpen && <Text style={styles.faqAnswer}>{item.answer}</Text>}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        )}
 
         {/* Segurança e Dados Pessoais (RGPD) */}
         <Text style={[styles.groupLabel, { color: Colors.danger }]}>

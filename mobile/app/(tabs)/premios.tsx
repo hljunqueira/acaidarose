@@ -21,6 +21,7 @@ import { useLoyalty, VoucherItem, RewardItem } from '@/hooks/useLoyalty';
 import { useAuth } from '@/hooks/useAuth';
 import { useLanguage } from '@/hooks/useLanguage';
 import { useStores, getStoreShortLabel } from '@/hooks/useStores';
+import { getActiveVacationNotice } from '@/utils/storeVacation';
 import { resolveMediaUrl } from '@/services/api';
 import { Store, Ticket, ChevronRight, Gift, UtensilsCrossed } from 'lucide-react-native';
 
@@ -51,6 +52,11 @@ export default function RewardsScreen() {
   const [confirmingRedeem, setConfirmingRedeem] = useState(false);
   const [manualRefreshing, setManualRefreshing] = useState(false);
 
+  const vacationNotice = useMemo(
+    () => getActiveVacationNotice(activeStore?.openingHours),
+    [activeStore?.openingHours]
+  );
+
   const handleManualRefresh = async (target: 'vouchers' | 'rewards') => {
     setManualRefreshing(true);
     try {
@@ -61,6 +67,18 @@ export default function RewardsScreen() {
   };
 
   const handleRedeem = (rewardId: string) => {
+    if (vacationNotice) {
+      Alert.alert(
+        t('vacationRedeemBlockedTitle'),
+        t('vacationRedeemBlockedBody', {
+          store: activeStore ? getStoreShortLabel(activeStore) : 'Açaí da Rose',
+          start: vacationNotice.startFormatted,
+          end: vacationNotice.endFormatted,
+        })
+      );
+      return;
+    }
+
     if (!isAuthenticated) {
       Alert.alert(
         'Inicia Sessão',
@@ -290,12 +308,30 @@ export default function RewardsScreen() {
               tintColor={Colors.primary}
             />
           }
+          ListHeaderComponent={
+            vacationNotice ? (
+              <View style={styles.vacationBanner}>
+                <Text style={styles.vacationBannerTitle}>
+                  {t('vacationRedeemBlockedTitle')}
+                </Text>
+                <Text style={styles.vacationBannerText}>
+                  {t('vacationRedeemBlockedBody', {
+                    store: activeStore ? getStoreShortLabel(activeStore) : 'Açaí da Rose',
+                    start: vacationNotice.startFormatted,
+                    end: vacationNotice.endFormatted,
+                  })}
+                </Text>
+              </View>
+            ) : undefined
+          }
           renderItem={({ item }) => (
             <RewardCard
               reward={item}
               userBalance={balance}
               onRedeem={handleRedeem}
               isRedeeming={redeemingRewardId === item.id}
+              disabledByVacation={Boolean(vacationNotice)}
+              vacationLabel={t('vacationRedeemBtn')}
             />
           )}
           ListFooterComponent={
@@ -735,5 +771,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: Colors.textInverse,
+  },
+  vacationBanner: {
+    backgroundColor: Colors.goldLight,
+    borderWidth: 1,
+    borderColor: Colors.goldWarm,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 14,
+  },
+  vacationBannerTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Colors.goldDark,
+    marginBottom: 4,
+  },
+  vacationBannerText: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: Colors.textSecondary,
   },
 });
