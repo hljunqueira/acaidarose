@@ -1,6 +1,10 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import DownloadStoreButtons from './DownloadStoreButtons';
+import { query } from '@/lib/db/postgres';
+import { getActiveVacationNotice, type ActiveVacationNotice } from '@/lib/utils/storeVacation';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Açaí da Rose Cashback — Descarregar App Oficial',
@@ -20,30 +24,31 @@ export const metadata: Metadata = {
 
 const STORES = [
   {
+    slug: 'torres-novas',
     name: 'Torres Novas',
     address: 'Av. Manuel de Figueiredo 12, 2350-771 Torres Novas',
     mapsUrl:
       'https://www.google.com/maps/place//data=!4m2!3m1!1s0xd188956b9acefe5:0x84deb828c53328cf?sa=X&ved=1t:8290&ictx=111',
     hours: [
-      { day: 'Segunda – Quinta', time: '13:00 – 22:00' },
-      { day: 'Sexta', time: '13:00 – 20:00' },
-      { day: 'Sábado – Domingo', time: '15:00 – 22:00' },
+      { day: 'Segunda a Sexta', time: '13:00 – 21:00' },
+      { day: 'Sábado, Domingo e Feriados', time: '14:00 – 21:00' },
     ],
     phone: '+351 911 050 264',
     phoneHref: 'tel:+351911050264',
     email: 'torresnovas@acaidarose.pt',
   },
   {
+    slug: 'aveiro',
     name: 'Aveiro',
     address: 'Rua António dos Santos Lé 8, 3810-121 Aveiro',
     mapsUrl:
       'https://www.google.com/maps/search/?api=1&query=Rua+Ant%C3%B3nio+dos+Santos+L%C3%A9+8%2C+3810-121+Aveiro%2C+Portugal',
     hours: [
-      { day: 'Segunda – Sábado', time: '11:00 – 20:00' },
-      { day: 'Domingo', time: '14:00 – 20:00' },
+      { day: 'Segunda a Sexta', time: '12:00 – 21:00' },
+      { day: 'Sábado, Domingo e Feriados', time: '13:00 – 20:00' },
     ],
-    phone: '+351 963 401 674',
-    phoneHref: 'tel:+351963401674',
+    phone: '+351963401696',
+    phoneHref: 'tel:+351963401696',
     email: 'aveiro@acaidarose.pt',
   },
 ];
@@ -66,7 +71,19 @@ const STEPS = [
   },
 ];
 
-export default function AppCashbackDownloadPage() {
+export default async function AppCashbackDownloadPage() {
+  const vacationBySlug: Record<string, ActiveVacationNotice | null> = {};
+  try {
+    const res = await query(
+      `SELECT slug, opening_hours FROM tenants WHERE deleted_at IS NULL AND slug IN ('torres-novas', 'aveiro')`
+    );
+    for (const row of res.rows || []) {
+      vacationBySlug[String(row.slug)] = getActiveVacationNotice(row.opening_hours);
+    }
+  } catch {
+    // fallback silencioso se BD indisponível durante render
+  }
+
   return (
     <main className="min-h-screen bg-[#FAF7FC] text-[#24082E] px-4 py-10 sm:py-14 antialiased">
       <div className="max-w-3xl mx-auto space-y-8">
@@ -138,74 +155,91 @@ export default function AppCashbackDownloadPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            {STORES.map((store) => (
-              <article
-                key={store.name}
-                className="bg-white rounded-3xl border border-[#EFE1F2] p-6 space-y-5 flex flex-col"
-              >
-                <div className="border-b border-[#F4E8F7] pb-3">
-                  <h3 className="text-xl font-bold text-[#4A0E4E]">{store.name}</h3>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#7C3A84]">
-                    Morada
+            {STORES.map((store) => {
+              const vacation = vacationBySlug[store.slug] || null;
+              return (
+                <article
+                  key={store.name}
+                  className="bg-white rounded-3xl border border-[#EFE1F2] p-6 space-y-5 flex flex-col"
+                >
+                  <div className="border-b border-[#F4E8F7] pb-3 flex items-center justify-between gap-2">
+                    <h3 className="text-xl font-bold text-[#4A0E4E]">{store.name}</h3>
+                    {vacation && (
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#F59E0B]/40 text-[#92400E] text-[10px] font-bold uppercase tracking-[0.08em] whitespace-nowrap">
+                        Em férias
+                      </span>
+                    )}
                   </div>
-                  <p className="text-sm font-semibold text-[#1F1424] leading-snug">
-                    {store.address}
-                  </p>
-                  <a
-                    href={store.mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block text-xs font-semibold text-[#C41669] hover:underline pt-0.5"
-                  >
-                    Abrir no Google Maps &rarr;
-                  </a>
-                </div>
 
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#7C3A84]">
-                    Horários
-                  </div>
-                  <div className="divide-y divide-dashed divide-[#F1E6F4]">
-                    {store.hours.map((row) => (
-                      <div
-                        key={row.day}
-                        className="flex items-baseline justify-between gap-3 py-1.5 text-xs"
-                      >
-                        <span className="font-semibold text-[#3A2642]">{row.day}</span>
-                        <span className="font-bold text-[#5C1668] tabular-nums whitespace-nowrap">
-                          {row.time}
-                        </span>
+                  {vacation && (
+                    <div className="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 space-y-0.5">
+                      <div className="text-[11px] font-bold text-[#92400E]">
+                        Férias: {vacation.startFormatted} a {vacation.endFormatted}
                       </div>
-                    ))}
-                  </div>
-                </div>
+                      <p className="text-xs text-[#78350F] leading-snug">{vacation.message}</p>
+                    </div>
+                  )}
 
-                <div className="space-y-1 pt-1 mt-auto border-t border-[#F4E8F7]">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#7C3A84] pt-2">
-                    Contactos
-                  </div>
-                  <div>
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#7C3A84]">
+                      Morada
+                    </div>
+                    <p className="text-sm font-semibold text-[#1F1424] leading-snug">
+                      {store.address}
+                    </p>
                     <a
-                      href={store.phoneHref}
-                      className="text-base font-bold text-[#1F1424] hover:text-[#4A0E4E] transition-colors"
+                      href={store.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-xs font-semibold text-[#C41669] hover:underline pt-0.5"
                     >
-                      {store.phone}
+                      Abrir no Google Maps &rarr;
                     </a>
                   </div>
-                  <div>
-                    <a
-                      href={`mailto:${store.email}`}
-                      className="text-xs font-semibold text-[#C41669] hover:underline break-all"
-                    >
-                      {store.email}
-                    </a>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#7C3A84]">
+                      {vacation ? 'Horário habitual' : 'Horários'}
+                    </div>
+                    <div className="divide-y divide-dashed divide-[#F1E6F4]">
+                      {store.hours.map((row) => (
+                        <div
+                          key={row.day}
+                          className="flex items-baseline justify-between gap-3 py-1.5 text-xs"
+                        >
+                          <span className="font-semibold text-[#3A2642]">{row.day}</span>
+                          <span className="font-bold text-[#5C1668] tabular-nums whitespace-nowrap">
+                            {row.time}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+
+                  <div className="space-y-1 pt-1 mt-auto border-t border-[#F4E8F7]">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#7C3A84] pt-2">
+                      Contactos
+                    </div>
+                    <div>
+                      <a
+                        href={store.phoneHref}
+                        className="text-base font-bold text-[#1F1424] hover:text-[#4A0E4E] transition-colors"
+                      >
+                        {store.phone}
+                      </a>
+                    </div>
+                    <div>
+                      <a
+                        href={`mailto:${store.email}`}
+                        className="text-xs font-semibold text-[#C41669] hover:underline break-all"
+                      >
+                        {store.email}
+                      </a>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
 

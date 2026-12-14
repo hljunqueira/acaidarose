@@ -210,13 +210,50 @@
       flex-direction: column;
       gap: 18px;
     }
-    .store-title {
-      margin: 0;
+    .store-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
       padding-bottom: 12px;
       border-bottom: 1px solid #F4E8F7;
+    }
+    .store-title {
+      margin: 0;
       font-size: 20px;
       font-weight: 700;
       color: #4A0E4E;
+    }
+    .vac-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #92400E;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .vac-box {
+      border-radius: 14px;
+      background: #FFFBEB;
+      border: 1px solid #FDE68A;
+      padding: 10px 14px;
+    }
+    .vac-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #92400E;
+      margin-bottom: 2px;
+    }
+    .vac-msg {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #78350F;
     }
     .field-label {
       font-size: 11px;
@@ -393,17 +430,23 @@
       </div>
       <div class="stores-grid">
         <article class="card store-card">
-          <h3 class="store-title">Torres Novas</h3>
+          <div class="store-head">
+            <h3 class="store-title">Torres Novas</h3>
+            <span id="vac-pill-torres-novas" class="vac-pill">Em férias</span>
+          </div>
+          <div id="vac-box-torres-novas" class="vac-box">
+            <div id="vac-title-torres-novas" class="vac-title">Férias: 01/12/2026 a 01/02/2027</div>
+            <p id="vac-msg-torres-novas" class="vac-msg">Estamos de férias do dia 01/12/2026 á 01/02/2027. Tenha um ótimo final de ano!</p>
+          </div>
           <div>
             <div class="field-label">Morada</div>
             <p class="address">Av. Manuel de Figueiredo 12, 2350-771 Torres Novas</p>
             <a class="link-accent" href="https://www.google.com/maps/place//data=!4m2!3m1!1s0xd188956b9acefe5:0x84deb828c53328cf?sa=X&amp;ved=1t:8290&amp;ictx=111" target="_blank" rel="noopener noreferrer">Abrir no Google Maps &rarr;</a>
           </div>
           <div>
-            <div class="field-label">Horários</div>
-            <div class="hours-row"><span class="hours-day">Segunda – Quinta</span><span class="hours-time">13:00 – 22:00</span></div>
-            <div class="hours-row"><span class="hours-day">Sexta</span><span class="hours-time">13:00 – 20:00</span></div>
-            <div class="hours-row"><span class="hours-day">Sábado – Domingo</span><span class="hours-time">15:00 – 22:00</span></div>
+            <div id="hours-label-torres-novas" class="field-label">Horário habitual</div>
+            <div class="hours-row"><span class="hours-day">Segunda a Sexta</span><span class="hours-time">13:00 – 21:00</span></div>
+            <div class="hours-row"><span class="hours-day">Sábado, Domingo e Feriados</span><span class="hours-time">14:00 – 21:00</span></div>
           </div>
           <div class="store-contacts">
             <div class="field-label">Contactos</div>
@@ -413,20 +456,27 @@
         </article>
 
         <article class="card store-card">
-          <h3 class="store-title">Aveiro</h3>
+          <div class="store-head">
+            <h3 class="store-title">Aveiro</h3>
+            <span id="vac-pill-aveiro" class="vac-pill" style="display:none;">Em férias</span>
+          </div>
+          <div id="vac-box-aveiro" class="vac-box" style="display:none;">
+            <div id="vac-title-aveiro" class="vac-title"></div>
+            <p id="vac-msg-aveiro" class="vac-msg"></p>
+          </div>
           <div>
             <div class="field-label">Morada</div>
             <p class="address">Rua António dos Santos Lé 8, 3810-121 Aveiro</p>
             <a class="link-accent" href="https://www.google.com/maps/search/?api=1&amp;query=Rua+Ant%C3%B3nio+dos+Santos+L%C3%A9+8%2C+3810-121+Aveiro%2C+Portugal" target="_blank" rel="noopener noreferrer">Abrir no Google Maps &rarr;</a>
           </div>
           <div>
-            <div class="field-label">Horários</div>
-            <div class="hours-row"><span class="hours-day">Segunda – Sábado</span><span class="hours-time">11:00 – 20:00</span></div>
-            <div class="hours-row"><span class="hours-day">Domingo</span><span class="hours-time">14:00 – 20:00</span></div>
+            <div id="hours-label-aveiro" class="field-label">Horários</div>
+            <div class="hours-row"><span class="hours-day">Segunda a Sexta</span><span class="hours-time">12:00 – 21:00</span></div>
+            <div class="hours-row"><span class="hours-day">Sábado, Domingo e Feriados</span><span class="hours-time">13:00 – 20:00</span></div>
           </div>
           <div class="store-contacts">
             <div class="field-label">Contactos</div>
-            <a class="phone" href="tel:+351963401674">+351 963 401 674</a>
+            <a class="phone" href="tel:+351963401696">+351 963 401 696</a>
             <a class="link-accent" href="mailto:aveiro@acaidarose.pt">aveiro@acaidarose.pt</a>
           </div>
         </article>
@@ -460,6 +510,43 @@
           grid.insertBefore(android, ios);
         }
       }
+      // Sincroniza aviso de férias em tempo real com /api/tenants
+      function fmtIso(iso) {
+        var p = String(iso || '').split('-');
+        return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+      }
+      function todayLisbonIso() {
+        try {
+          return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date());
+        } catch (e) {
+          return new Date().toISOString().slice(0, 10);
+        }
+      }
+      fetch('https://app.acaidarose.pt/api/tenants')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          var list = Array.isArray(data) ? data : (data.tenants || []);
+          var today = todayLisbonIso();
+          list.forEach(function (t) {
+            if (t.slug !== 'torres-novas' && t.slug !== 'aveiro') return;
+            var pill = document.getElementById('vac-pill-' + t.slug);
+            var box = document.getElementById('vac-box-' + t.slug);
+            var title = document.getElementById('vac-title-' + t.slug);
+            var msg = document.getElementById('vac-msg-' + t.slug);
+            var hLabel = document.getElementById('hours-label-' + t.slug);
+            var v = t.openingHours && t.openingHours.vacation;
+            var active = Boolean(v && v.enabled && v.startDate && v.endDate && today >= v.startDate && today <= v.endDate);
+            if (pill) pill.style.display = active ? 'inline-block' : 'none';
+            if (box) box.style.display = active ? 'block' : 'none';
+            if (hLabel) hLabel.textContent = active ? 'Horário habitual' : 'Horários';
+            if (active && title && msg) {
+              title.textContent = 'Férias: ' + fmtIso(v.startDate) + ' a ' + fmtIso(v.endDate);
+              msg.textContent = (v.message && v.message.trim()) || ('Em férias de ' + fmtIso(v.startDate) + ' a ' + fmtIso(v.endDate) + '. Voltamos em breve!');
+            }
+          });
+        })
+        .catch(function () {});
     })();
   </script>
 </body>
