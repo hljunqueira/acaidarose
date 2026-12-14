@@ -172,11 +172,10 @@ export default async function AppCashbackDownloadPage() {
                   </div>
 
                   {vacation && (
-                    <div className="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5 space-y-0.5">
-                      <div className="text-[11px] font-bold text-[#92400E]">
-                        Férias: {vacation.startFormatted} a {vacation.endFormatted}
-                      </div>
-                      <p className="text-xs text-[#78350F] leading-snug">{vacation.message}</p>
+                    <div className="rounded-2xl bg-[#FFFBEB] border border-[#FDE68A] px-3.5 py-2.5">
+                      <p className="text-xs font-medium text-[#78350F] leading-snug">
+                        {vacation.message}
+                      </p>
                     </div>
                   )}
 

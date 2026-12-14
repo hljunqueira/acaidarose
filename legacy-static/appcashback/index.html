@@ -435,8 +435,7 @@
             <span id="vac-pill-torres-novas" class="vac-pill">Em férias</span>
           </div>
           <div id="vac-box-torres-novas" class="vac-box">
-            <div id="vac-title-torres-novas" class="vac-title">Férias: 01/12/2026 a 01/02/2027</div>
-            <p id="vac-msg-torres-novas" class="vac-msg">Estamos de férias do dia 01/12/2026 á 01/02/2027. Tenha um ótimo final de ano!</p>
+            <p id="vac-msg-torres-novas" class="vac-msg">Estamos de férias do dia 01/12/2026 a 01/02/2027. Tenha um ótimo final de ano!</p>
           </div>
           <div>
             <div class="field-label">Morada</div>
@@ -461,7 +460,6 @@
             <span id="vac-pill-aveiro" class="vac-pill" style="display:none;">Em férias</span>
           </div>
           <div id="vac-box-aveiro" class="vac-box" style="display:none;">
-            <div id="vac-title-aveiro" class="vac-title"></div>
             <p id="vac-msg-aveiro" class="vac-msg"></p>
           </div>
           <div>
@@ -532,7 +530,6 @@
             if (t.slug !== 'torres-novas' && t.slug !== 'aveiro') return;
             var pill = document.getElementById('vac-pill-' + t.slug);
             var box = document.getElementById('vac-box-' + t.slug);
-            var title = document.getElementById('vac-title-' + t.slug);
             var msg = document.getElementById('vac-msg-' + t.slug);
             var hLabel = document.getElementById('hours-label-' + t.slug);
             var v = t.openingHours && t.openingHours.vacation;
@@ -540,8 +537,7 @@
             if (pill) pill.style.display = active ? 'inline-block' : 'none';
             if (box) box.style.display = active ? 'block' : 'none';
             if (hLabel) hLabel.textContent = active ? 'Horário habitual' : 'Horários';
-            if (active && title && msg) {
-              title.textContent = 'Férias: ' + fmtIso(v.startDate) + ' a ' + fmtIso(v.endDate);
+            if (active && msg) {
               msg.textContent = (v.message && v.message.trim()) || ('Em férias de ' + fmtIso(v.startDate) + ' a ' + fmtIso(v.endDate) + '. Voltamos em breve!');
             }
           });
