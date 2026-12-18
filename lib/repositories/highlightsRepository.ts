@@ -14,7 +14,7 @@ async function ensureBannerColumns() {
     await query(`ALTER TABLE store_stories ADD COLUMN IF NOT EXISTS mobile_thumbnail_url TEXT NULL`)
     await query(`ALTER TABLE store_stories ADD COLUMN IF NOT EXISTS mobile_video_url TEXT NULL`)
     await query(`ALTER TABLE store_stories ADD COLUMN IF NOT EXISTS display_mode VARCHAR(20) NOT NULL DEFAULT 'CARD'`)
-    await query(`ALTER TABLE store_stories ADD COLUMN IF NOT EXISTS linked_product_id TEXT NULL`)
+    await query(`ALTER TABLE store_stories ADD COLUMN IF NOT EXISTS linked_product_id UUID NULL`)
     bannerColumnsEnsured = true
   } catch (err) {
     console.error('Erro ao garantir colunas mobile em store_stories:', err)
@@ -27,7 +27,7 @@ export async function getHighlightsByTenant(tenantId: string = AVEIRO_HQ_ID): Pr
     const res = await query(
       `SELECT s.id, s.tenant_id, s.linked_product_id, s.title, s.title_en, s.title_es, s.subtitle, s.subtitle_en, s.subtitle_es, s.video_url, s.thumbnail_url, s.mobile_thumbnail_url, s.mobile_video_url, s.display_mode, s.badge_text, s.badge_text_en, s.badge_text_es, s.badge_color, COALESCE(pc.preco_base, s.price) AS price, s.display_order, s.active, s.available_hours
        FROM store_stories s
-       LEFT JOIN product_containers pc ON pc.id::text = s.linked_product_id AND pc.deleted_at IS NULL
+       LEFT JOIN product_containers pc ON pc.id::text = s.linked_product_id::text AND pc.deleted_at IS NULL
        WHERE s.tenant_id = $1 AND s.deleted_at IS NULL AND s.active = true
        ORDER BY s.display_order ASC, s.created_at ASC`,
       [tenantId]
@@ -74,7 +74,7 @@ export async function getAllHighlightsAdmin(tenantId: string = AVEIRO_HQ_ID): Pr
     const res = await query(
       `SELECT s.id, s.tenant_id, s.linked_product_id, s.title, s.title_en, s.title_es, s.subtitle, s.subtitle_en, s.subtitle_es, s.video_url, s.thumbnail_url, s.mobile_thumbnail_url, s.mobile_video_url, s.display_mode, s.badge_text, s.badge_text_en, s.badge_text_es, s.badge_color, COALESCE(pc.preco_base, s.price) AS price, s.display_order, s.active, s.available_hours
        FROM store_stories s
-       LEFT JOIN product_containers pc ON pc.id::text = s.linked_product_id AND pc.deleted_at IS NULL
+       LEFT JOIN product_containers pc ON pc.id::text = s.linked_product_id::text AND pc.deleted_at IS NULL
        WHERE s.tenant_id = $1 AND s.deleted_at IS NULL
        ORDER BY s.display_order ASC, s.created_at ASC`,
       [tenantId]
@@ -141,7 +141,7 @@ export async function createHighlightItem(tenantId: string, item: Partial<Highli
 
   const res = await query(
     `INSERT INTO store_stories (id, tenant_id, linked_product_id, title, title_en, title_es, subtitle, subtitle_en, subtitle_es, badge_text, badge_text_en, badge_text_es, badge_color, price, thumbnail_url, video_url, mobile_thumbnail_url, mobile_video_url, display_mode, display_order, active, available_hours)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+     VALUES ($1, $2, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
      RETURNING *`,
     [id, tenantId, linkedProductId, title, titleEn, titleEs, subtitle, subtitleEn, subtitleEs, badgeLabel, badgeLabelEn, badgeLabelEs, badgeColor, price, imageUrl, videoUrl, mobileImageUrl, mobileVideoUrl, displayMode, displayOrder, active, availableHours]
   )
@@ -214,7 +214,7 @@ export async function updateHighlightItem(id: string, item: Partial<HighlightIte
          mobile_thumbnail_url = CASE WHEN $18::text = '__NULL__' THEN NULL WHEN $18 IS NOT NULL THEN $18 ELSE mobile_thumbnail_url END,
          mobile_video_url = CASE WHEN $19::text = '__NULL__' THEN NULL WHEN $19 IS NOT NULL THEN $19 ELSE mobile_video_url END,
          display_mode = COALESCE($20, display_mode),
-         linked_product_id = CASE WHEN $21::text = '__NULL__' THEN NULL WHEN $21 IS NOT NULL THEN $21 ELSE linked_product_id END,
+         linked_product_id = CASE WHEN $21::text = '__NULL__' THEN NULL WHEN $21 IS NOT NULL THEN $21::uuid ELSE linked_product_id END,
          display_order = COALESCE($15, display_order),
          active = COALESCE($16, active),
          available_hours = CASE WHEN $17::text = '__NULL__' THEN NULL WHEN $17 IS NOT NULL THEN $17::jsonb ELSE available_hours END,
@@ -317,7 +317,7 @@ export async function syncAllStoresHighlights(payload?: {
   const sourceRes = await query(
     `SELECT s.linked_product_id, pc.name AS linked_product_name, s.title, s.subtitle, s.badge_text, s.badge_color, COALESCE(pc.preco_base, s.price) AS price, s.thumbnail_url, s.video_url, s.mobile_thumbnail_url, s.mobile_video_url, s.display_mode, s.display_order, s.active, s.available_hours
      FROM store_stories s
-     LEFT JOIN product_containers pc ON pc.id::text = s.linked_product_id AND pc.deleted_at IS NULL
+     LEFT JOIN product_containers pc ON pc.id::text = s.linked_product_id::text AND pc.deleted_at IS NULL
      WHERE s.tenant_id = $1 AND s.deleted_at IS NULL AND s.active = true
      ORDER BY s.display_order ASC`,
     [sourceTenantId]
@@ -344,7 +344,7 @@ export async function syncAllStoresHighlights(payload?: {
 
       await query(
         `INSERT INTO store_stories (id, tenant_id, linked_product_id, title, subtitle, badge_text, badge_color, price, thumbnail_url, video_url, mobile_thumbnail_url, mobile_video_url, display_mode, display_order, active, available_hours)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+         VALUES ($1, $2, $3::uuid, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
         [uuidv4(), targetId, targetLinkedProductId, h.title, h.subtitle, h.badge_text, h.badge_color, h.price, h.thumbnail_url, h.video_url, h.mobile_thumbnail_url, h.mobile_video_url, h.display_mode || 'CARD', h.display_order, h.active, h.available_hours]
       )
     }
