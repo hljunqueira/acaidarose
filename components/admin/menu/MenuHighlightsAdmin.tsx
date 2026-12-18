@@ -175,7 +175,7 @@ export default function MenuHighlightsAdmin({ tenantId }: MenuHighlightsAdminPro
     setFormData({
       title: item.title,
       subtitle: item.subtitle || '',
-      linkedProductId: (item as any).linked_product_id || '',
+      linkedProductId: item.linkedProductId || '',
       badgeLabel: item.badgeLabel || 'DESTAQUE',
       badgeColor: item.badgeColor || 'bg-pink-600',
       price: item.price || 0,
@@ -199,7 +199,7 @@ export default function MenuHighlightsAdmin({ tenantId }: MenuHighlightsAdminPro
         linkedProductId: p.id,
         title: prev.title.trim() ? prev.title : p.name,
         subtitle: prev.subtitle.trim() ? prev.subtitle : (p.description || ''),
-        price: prev.price > 0 ? prev.price : (p.price || 0),
+        price: Number(p.price || 0),
         imageUrl: prev.imageUrl || p.image || p.videoPoster || '',
         videoUrl: prev.videoUrl || p.videoUrl || '',
       }))
@@ -1004,6 +1004,30 @@ export default function MenuHighlightsAdmin({ tenantId }: MenuHighlightsAdminPro
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            {/* Campo 5: Preço (€) — sincronizado automaticamente quando vinculado a um produto */}
+            <div className="flex items-start gap-4">
+              <div className="w-24 text-xs font-bold text-slate-700 dark:text-slate-300 pt-2.5 shrink-0">
+                Preço (€):
+              </div>
+              <div className="flex-1 space-y-1">
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  disabled={Boolean(formData.linkedProductId)}
+                  value={formData.price}
+                  onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) || 0 })}
+                  placeholder="0.00"
+                  className="h-10 text-xs rounded-md border-slate-300 dark:border-white/15 disabled:opacity-70"
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {formData.linkedProductId
+                    ? 'Sincronizado automaticamente com o preço do produto no cardápio.'
+                    : 'Preço manual (ou selecione um produto em Item para sincronizar automaticamente).'}
+                </p>
               </div>
             </div>
 

@@ -1,6 +1,7 @@
 export interface HighlightItem {
   id: string
   tenantId?: string
+  linkedProductId?: string | null
   title: string
   titleEn?: string | null
   titleEs?: string | null

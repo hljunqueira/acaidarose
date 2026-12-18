@@ -15,9 +15,13 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "pt.acaidarose.fidelidade",
-      "buildNumber": "5",
+      "buildNumber": "7",
       "infoPlist": {
         "CFBundleDisplayName": "Açaí da Rose",
+        "CFBundleDevelopmentRegion": "pt-PT",
+        "CFBundleLocalizations": [
+          "pt-PT"
+        ],
         "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Usa o Face ID para entrar na tua conta e ver os teus pontos rapidamente.",
         "NSPhotoLibraryUsageDescription": "Permite escolher uma foto da tua galeria para o teu perfil Açaí da Rose.",
@@ -61,7 +65,7 @@
       ]
     },
     "android": {
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#4A0E4E"

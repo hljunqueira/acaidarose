@@ -14,6 +14,7 @@ async function ensureBannerColumns() {
     await query(`ALTER TABLE store_stories ADD COLUMN IF NOT EXISTS mobile_thumbnail_url TEXT NULL`)
     await query(`ALTER TABLE store_stories ADD COLUMN IF NOT EXISTS mobile_video_url TEXT NULL`)
     await query(`ALTER TABLE store_stories ADD COLUMN IF NOT EXISTS display_mode VARCHAR(20) NOT NULL DEFAULT 'CARD'`)
+    await query(`ALTER TABLE store_stories ADD COLUMN IF NOT EXISTS linked_product_id TEXT NULL`)
     bannerColumnsEnsured = true
   } catch (err) {
     console.error('Erro ao garantir colunas mobile em store_stories:', err)
@@ -24,10 +25,11 @@ export async function getHighlightsByTenant(tenantId: string = AVEIRO_HQ_ID): Pr
   try {
     await ensureBannerColumns()
     const res = await query(
-      `SELECT id, tenant_id, title, title_en, title_es, subtitle, subtitle_en, subtitle_es, video_url, thumbnail_url, mobile_thumbnail_url, mobile_video_url, display_mode, badge_text, badge_text_en, badge_text_es, badge_color, price, display_order, active, available_hours
-       FROM store_stories
-       WHERE tenant_id = $1 AND deleted_at IS NULL AND active = true
-       ORDER BY display_order ASC, created_at ASC`,
+      `SELECT s.id, s.tenant_id, s.linked_product_id, s.title, s.title_en, s.title_es, s.subtitle, s.subtitle_en, s.subtitle_es, s.video_url, s.thumbnail_url, s.mobile_thumbnail_url, s.mobile_video_url, s.display_mode, s.badge_text, s.badge_text_en, s.badge_text_es, s.badge_color, COALESCE(pc.preco_base, s.price) AS price, s.display_order, s.active, s.available_hours
+       FROM store_stories s
+       LEFT JOIN product_containers pc ON pc.id::text = s.linked_product_id AND pc.deleted_at IS NULL
+       WHERE s.tenant_id = $1 AND s.deleted_at IS NULL AND s.active = true
+       ORDER BY s.display_order ASC, s.created_at ASC`,
       [tenantId]
     )
 
@@ -38,6 +40,7 @@ export async function getHighlightsByTenant(tenantId: string = AVEIRO_HQ_ID): Pr
     return res.rows.map((r: any) => ({
       id: r.id,
       tenantId: r.tenant_id,
+      linkedProductId: r.linked_product_id || null,
       title: r.title,
       titleEn: r.title_en || null,
       titleEs: r.title_es || null,
@@ -69,10 +72,11 @@ export async function getAllHighlightsAdmin(tenantId: string = AVEIRO_HQ_ID): Pr
   try {
     await ensureBannerColumns()
     const res = await query(
-      `SELECT id, tenant_id, title, title_en, title_es, subtitle, subtitle_en, subtitle_es, video_url, thumbnail_url, mobile_thumbnail_url, mobile_video_url, display_mode, badge_text, badge_text_en, badge_text_es, badge_color, price, display_order, active, available_hours
-       FROM store_stories
-       WHERE tenant_id = $1 AND deleted_at IS NULL
-       ORDER BY display_order ASC, created_at ASC`,
+      `SELECT s.id, s.tenant_id, s.linked_product_id, s.title, s.title_en, s.title_es, s.subtitle, s.subtitle_en, s.subtitle_es, s.video_url, s.thumbnail_url, s.mobile_thumbnail_url, s.mobile_video_url, s.display_mode, s.badge_text, s.badge_text_en, s.badge_text_es, s.badge_color, COALESCE(pc.preco_base, s.price) AS price, s.display_order, s.active, s.available_hours
+       FROM store_stories s
+       LEFT JOIN product_containers pc ON pc.id::text = s.linked_product_id AND pc.deleted_at IS NULL
+       WHERE s.tenant_id = $1 AND s.deleted_at IS NULL
+       ORDER BY s.display_order ASC, s.created_at ASC`,
       [tenantId]
     )
 
@@ -83,6 +87,7 @@ export async function getAllHighlightsAdmin(tenantId: string = AVEIRO_HQ_ID): Pr
     return res.rows.map((r: any) => ({
       id: r.id,
       tenantId: r.tenant_id,
+      linkedProductId: r.linked_product_id || null,
       title: r.title,
       titleEn: r.title_en || null,
       titleEs: r.title_es || null,
@@ -132,12 +137,13 @@ export async function createHighlightItem(tenantId: string, item: Partial<Highli
   const displayOrder = Number(item.displayOrder) || 1
   const active = item.active !== false
   const availableHours = item.availableHours ? (typeof item.availableHours === 'string' ? item.availableHours : JSON.stringify(item.availableHours)) : null
+  const linkedProductId = item.linkedProductId || null
 
   const res = await query(
-    `INSERT INTO store_stories (id, tenant_id, title, title_en, title_es, subtitle, subtitle_en, subtitle_es, badge_text, badge_text_en, badge_text_es, badge_color, price, thumbnail_url, video_url, mobile_thumbnail_url, mobile_video_url, display_mode, display_order, active, available_hours)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+    `INSERT INTO store_stories (id, tenant_id, linked_product_id, title, title_en, title_es, subtitle, subtitle_en, subtitle_es, badge_text, badge_text_en, badge_text_es, badge_color, price, thumbnail_url, video_url, mobile_thumbnail_url, mobile_video_url, display_mode, display_order, active, available_hours)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
      RETURNING *`,
-    [id, tenantId, title, titleEn, titleEs, subtitle, subtitleEn, subtitleEs, badgeLabel, badgeLabelEn, badgeLabelEs, badgeColor, price, imageUrl, videoUrl, mobileImageUrl, mobileVideoUrl, displayMode, displayOrder, active, availableHours]
+    [id, tenantId, linkedProductId, title, titleEn, titleEs, subtitle, subtitleEn, subtitleEs, badgeLabel, badgeLabelEn, badgeLabelEs, badgeColor, price, imageUrl, videoUrl, mobileImageUrl, mobileVideoUrl, displayMode, displayOrder, active, availableHours]
   )
 
   await recordAuditLog({
@@ -146,13 +152,14 @@ export async function createHighlightItem(tenantId: string, item: Partial<Highli
     entity: 'store_stories',
     entityId: id,
     message: `Novo destaque criado: "${title}"`,
-    metadata: { title, price, badgeLabel, active, displayMode },
+    metadata: { title, price, badgeLabel, active, displayMode, linkedProductId },
   })
 
   const r = res.rows[0]
   return {
     id: r.id,
     tenantId: r.tenant_id,
+    linkedProductId: r.linked_product_id || null,
     title: r.title,
     titleEn: r.title_en || null,
     titleEs: r.title_es || null,
@@ -187,6 +194,7 @@ export async function updateHighlightItem(id: string, item: Partial<HighlightIte
   const mobileImageUrlParam = item.mobileImageUrl !== undefined ? (item.mobileImageUrl || '__NULL__') : null
   const mobileVideoUrlParam = item.mobileVideoUrl !== undefined ? (item.mobileVideoUrl || '__NULL__') : null
   const displayModeParam = item.displayMode === 'BANNER' || item.displayMode === 'CARD' ? item.displayMode : null
+  const linkedProductIdParam = item.linkedProductId !== undefined ? (item.linkedProductId || '__NULL__') : null
 
   const res = await query(
     `UPDATE store_stories
@@ -206,6 +214,7 @@ export async function updateHighlightItem(id: string, item: Partial<HighlightIte
          mobile_thumbnail_url = CASE WHEN $18::text = '__NULL__' THEN NULL WHEN $18 IS NOT NULL THEN $18 ELSE mobile_thumbnail_url END,
          mobile_video_url = CASE WHEN $19::text = '__NULL__' THEN NULL WHEN $19 IS NOT NULL THEN $19 ELSE mobile_video_url END,
          display_mode = COALESCE($20, display_mode),
+         linked_product_id = CASE WHEN $21::text = '__NULL__' THEN NULL WHEN $21 IS NOT NULL THEN $21 ELSE linked_product_id END,
          display_order = COALESCE($15, display_order),
          active = COALESCE($16, active),
          available_hours = CASE WHEN $17::text = '__NULL__' THEN NULL WHEN $17 IS NOT NULL THEN $17::jsonb ELSE available_hours END,
@@ -233,6 +242,7 @@ export async function updateHighlightItem(id: string, item: Partial<HighlightIte
       mobileImageUrlParam,
       mobileVideoUrlParam,
       displayModeParam,
+      linkedProductIdParam,
     ]
   )
 
@@ -251,6 +261,7 @@ export async function updateHighlightItem(id: string, item: Partial<HighlightIte
   return {
     id: r.id,
     tenantId: r.tenant_id,
+    linkedProductId: r.linked_product_id || null,
     title: r.title,
     subtitle: r.subtitle,
     badgeLabel: r.badge_text,
@@ -304,10 +315,11 @@ export async function syncAllStoresHighlights(payload?: {
 
   await ensureBannerColumns()
   const sourceRes = await query(
-    `SELECT title, subtitle, badge_text, badge_color, price, thumbnail_url, video_url, mobile_thumbnail_url, mobile_video_url, display_mode, display_order, active, available_hours
-     FROM store_stories
-     WHERE tenant_id = $1 AND deleted_at IS NULL AND active = true
-     ORDER BY display_order ASC`,
+    `SELECT s.linked_product_id, pc.name AS linked_product_name, s.title, s.subtitle, s.badge_text, s.badge_color, COALESCE(pc.preco_base, s.price) AS price, s.thumbnail_url, s.video_url, s.mobile_thumbnail_url, s.mobile_video_url, s.display_mode, s.display_order, s.active, s.available_hours
+     FROM store_stories s
+     LEFT JOIN product_containers pc ON pc.id::text = s.linked_product_id AND pc.deleted_at IS NULL
+     WHERE s.tenant_id = $1 AND s.deleted_at IS NULL AND s.active = true
+     ORDER BY s.display_order ASC`,
     [sourceTenantId]
   )
 
@@ -317,11 +329,23 @@ export async function syncAllStoresHighlights(payload?: {
     // Remove os antigos e insere os da matriz
     await query(`UPDATE store_stories SET deleted_at = timezone('utc'::text, now()), active = false WHERE tenant_id = $1`, [targetId])
 
+    const targetProductsRes = await query(
+      `SELECT id, name FROM product_containers WHERE tenant_id = $1 AND deleted_at IS NULL`,
+      [targetId]
+    )
+    const targetProductMap = new Map<string, string>(
+      (targetProductsRes.rows || []).map((p: any) => [String(p.name || '').trim().toLowerCase(), String(p.id)])
+    )
+
     for (const h of highlights) {
+      const targetLinkedProductId = h.linked_product_name
+        ? targetProductMap.get(String(h.linked_product_name).trim().toLowerCase()) || null
+        : null
+
       await query(
-        `INSERT INTO store_stories (id, tenant_id, title, subtitle, badge_text, badge_color, price, thumbnail_url, video_url, mobile_thumbnail_url, mobile_video_url, display_mode, display_order, active, available_hours)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
-        [uuidv4(), targetId, h.title, h.subtitle, h.badge_text, h.badge_color, h.price, h.thumbnail_url, h.video_url, h.mobile_thumbnail_url, h.mobile_video_url, h.display_mode || 'CARD', h.display_order, h.active, h.available_hours]
+        `INSERT INTO store_stories (id, tenant_id, linked_product_id, title, subtitle, badge_text, badge_color, price, thumbnail_url, video_url, mobile_thumbnail_url, mobile_video_url, display_mode, display_order, active, available_hours)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+        [uuidv4(), targetId, targetLinkedProductId, h.title, h.subtitle, h.badge_text, h.badge_color, h.price, h.thumbnail_url, h.video_url, h.mobile_thumbnail_url, h.mobile_video_url, h.display_mode || 'CARD', h.display_order, h.active, h.available_hours]
       )
     }
   }
