@@ -16,6 +16,7 @@ import CustomerMenuHome from '@/components/menu/CustomerMenuHome'
 import CustomerMenuSearch from '@/components/menu/CustomerMenuSearch'
 import CustomerMenuMore from '@/components/menu/CustomerMenuMore'
 import CustomerProductDetail from '@/components/menu/CustomerProductDetail'
+import CustomerItemDetailModal from '@/components/menu/CustomerItemDetailModal'
 import CustomerCartSheet from '@/components/menu/CustomerCartSheet'
 import CustomerMediaModal from '@/components/menu/CustomerMediaModal'
 import CallWaiterModal from '@/components/menu/CallWaiterModal'
@@ -190,6 +191,7 @@ function MenuContent() {
 
   // Produto Selecionado para Detalhe / Customizador
   const [selectedContainer, setSelectedContainer] = useState<ProductContainer | null>(null)
+  const [selectedUnitProduct, setSelectedUnitProduct] = useState<ProductContainer | null>(null)
   const [infoModalProduct, setInfoModalProduct] = useState<ProductContainer | null>(null)
 
   // Carrinho do Cliente & Modais
@@ -206,6 +208,7 @@ function MenuContent() {
     ? `${tablePrefix} ${currentTableNum}`
     : 'Catálogo Digital'
   const cartTotal = cart.reduce((acc, item) => acc + (Number(item.lineTotal) || 0), 0)
+  const cartItemCount = cart.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0)
 
   // Status de Aberto/Fechado da Loja no fuso de Portugal
   const storeStatus = useMemo(() => {
@@ -309,6 +312,77 @@ function MenuContent() {
     }
   }
 
+  const handleAddToCart = (item: any) => {
+    if (isCatalogOnly) return
+    if (!storeStatus.isOpen) {
+      toast.warning(`A loja está fechada no momento (${storeStatus.scheduleText}). A ementa está em modo de consulta.`)
+      return
+    }
+    setCart((prev) => [...prev, item])
+    setSelectedContainer(null)
+    setSelectedUnitProduct(null)
+    setCartOpen(true)
+  }
+
+  const handleQuickAddProduct = (product: ProductContainer) => {
+    if (isCatalogOnly || !storeStatus.isOpen) return
+    const unitPrice = Number(product.precoBase || 0)
+    setCart((prev) => {
+      const existingIdx = prev.findIndex(
+        (item) =>
+          item.containerId === product.id &&
+          (!item.bases || item.bases.length === 0) &&
+          (!item.toppings || item.toppings.length === 0) &&
+          (!item.selectedOptions || item.selectedOptions.length === 0) &&
+          !item.customSelections &&
+          !item.notes &&
+          !item.observations
+      )
+      if (existingIdx >= 0) {
+        const next = [...prev]
+        const current = next[existingIdx]
+        const newQty = (Number(current.quantity) || 1) + 1
+        next[existingIdx] = {
+          ...current,
+          quantity: newQty,
+          lineTotal: +(Number(current.unitPrice) * newQty).toFixed(2),
+        }
+        return next
+      }
+      return [
+        ...prev,
+        {
+          id: `${product.id}-${Date.now()}`,
+          containerId: product.id,
+          containerName: product.name,
+          containerWeight: product.weightGrams || undefined,
+          container: product,
+          bases: [],
+          toppings: [],
+          selectedOptions: [],
+          options: [],
+          quantity: 1,
+          unitPrice,
+          baseUnitPrice: unitPrice,
+          lineTotal: +unitPrice.toFixed(2),
+          notes: '',
+        },
+      ]
+    })
+  }
+
+  const handleCustomizeFromCart = (product: ProductContainer) => {
+    setCartOpen(false)
+    const isAcaiContainer =
+      product.productType === 'CONTAINER' ||
+      (product.weightGrams !== null && product.weightGrams !== undefined && Number(product.weightGrams) > 0)
+    if (isAcaiContainer) {
+      setSelectedContainer(product)
+    } else {
+      setSelectedUnitProduct(product)
+    }
+  }
+
   const handleTableSwitched = (newTableNumber: string) => {
     setCurrentTableNum(newTableNumber)
     const url = new URL(window.location.href)
@@ -323,7 +397,7 @@ function MenuContent() {
         tenant={tenant}
         isTable={isTable}
         tableLabel={tableLabel}
-        cartCount={cart.length}
+        cartCount={cartItemCount}
         onOpenCart={() => {
           if (!storeStatus.isOpen) {
             toast.warning(`A loja está fechada no momento (${storeStatus.scheduleText}). O cardápio está em modo de consulta.`)
@@ -362,10 +436,7 @@ function MenuContent() {
             catalog={catalog}
             tenantId={tenant?.id || activeLoja}
             onSelectContainer={handleSelectContainer}
-            onAddToCart={(item) => {
-              setCart((prev) => [...prev, item])
-              toast.success(`${item.containerName} adicionado ao pedido!`)
-            }}
+            onAddToCart={handleAddToCart}
             isTable={isTable || isBalcao}
             isCatalogOnly={isCatalogOnly || !storeStatus.isOpen}
           />
@@ -387,7 +458,7 @@ function MenuContent() {
       <CustomerBottomNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        cartCount={cart.length}
+        cartCount={cartItemCount}
         cartTotal={cartTotal}
         onOpenCart={() => setCartOpen(true)}
         isTable={isTable || isBalcao}
@@ -401,12 +472,17 @@ function MenuContent() {
           catalog={catalog}
           viewOnly={isCatalogOnly}
           onClose={() => setSelectedContainer(null)}
-          onAddToCart={(item) => {
-            if (isCatalogOnly) return
-            setCart((prev) => [...prev, item])
-            setSelectedContainer(null)
-            toast.success(`${item.containerName} adicionado ao pedido!`)
-          }}
+          onAddToCart={handleAddToCart}
+        />
+      )}
+
+      {/* 4.5. Modal de Produto Unitário com Opções (aberto a partir do seletor rápido do pedido) */}
+      {selectedUnitProduct && (
+        <CustomerItemDetailModal
+          product={selectedUnitProduct}
+          viewOnly={isCatalogOnly}
+          onClose={() => setSelectedUnitProduct(null)}
+          onAddToCart={handleAddToCart}
         />
       )}
 
@@ -448,6 +524,9 @@ function MenuContent() {
         tableNumber={isBalcao ? 'Balcão' : currentTableNum}
         tableLabel={tableLabel}
         qrConfig={qrConfig}
+        catalog={catalog}
+        onQuickAddProduct={handleQuickAddProduct}
+        onCustomizeProduct={handleCustomizeFromCart}
       />
 
       {/* 7. Modal Chamada de Atendimento (Mesa ou Balcão) */}

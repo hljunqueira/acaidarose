@@ -68,7 +68,7 @@ export default function CustomerMenuMore({ tenant }: CustomerMenuMoreProps) {
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 font-bold text-xs border border-amber-300 dark:border-amber-500/30">
                 <span className="h-2 w-2 rounded-full bg-amber-500" />
-                <span>Fechada · Abre às {todayHours.open}</span>
+                <span>{todayHours.closed ? 'Fechada hoje' : `Fechada · Abre às ${todayHours.open}`}</span>
               </span>
             )}
           </div>

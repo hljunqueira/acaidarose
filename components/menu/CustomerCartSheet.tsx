@@ -4,11 +4,14 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { formatCurrency } from '@/lib/i18n/formatters'
-import { Plus, Minus, Trash2, CheckCircle2, ShoppingBag, Smartphone, CreditCard, Clock, AlertCircle, Gift, QrCode, Banknote, ChevronDown } from 'lucide-react'
+import { Plus, Minus, Trash2, CheckCircle2, ShoppingBag, Smartphone, CreditCard, Clock, AlertCircle, Gift, QrCode, Banknote, ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
+import { CatalogData, ProductContainer } from '@/types'
 import { useCustomerTheme } from '@/lib/hooks/useIsolatedTheme'
 import { useLanguageStore } from '@/lib/stores/languageStore'
+import { getDisplayStoreLocation } from '@/lib/stores/franchiseStore'
 import CustomerRatingModal from '@/components/menu/CustomerRatingModal'
+import CartQuickAddView from '@/components/menu/CartQuickAddView'
 
 interface CartItem {
   id: string
@@ -44,9 +47,12 @@ interface CustomerCartSheetProps {
   tableNumber?: string | number
   tableLabel?: string
   qrConfig?: any
+  catalog?: CatalogData
+  onQuickAddProduct?: (product: ProductContainer) => void
+  onCustomizeProduct?: (product: ProductContainer) => void
 }
 
-type CheckoutStep = 'CART' | 'MBWAY_WAITING' | 'SUCCESS_PAID' | 'SUCCESS_COUNTER'
+type CheckoutStep = 'CART' | 'ADD_ITEMS' | 'MBWAY_WAITING' | 'SUCCESS_PAID' | 'SUCCESS_COUNTER'
 
 function isLargePackagingItem(itemName: string, weight?: number): boolean {
   if (weight && Number(weight) >= 750) return true
@@ -78,15 +84,23 @@ export default function CustomerCartSheet({
   tableNumber,
   tableLabel,
   qrConfig,
+  catalog,
+  onQuickAddProduct,
+  onCustomizeProduct,
 }: CustomerCartSheetProps) {
   const { language } = useLanguageStore()
   const isEn = language === 'en'
+  const isEs = language === 'es'
+  const displayStoreName = tenantName
+    ? getDisplayStoreLocation({ name: tenantName } as any)
+    : 'Açaí da Rose'
   const { isDark: isCustomerDark } = useCustomerTheme()
   const allowMbway = qrConfig?.allowMbwayPayment !== false
   const [storeCashbackDisabled, setStoreCashbackDisabled] = useState(false)
   const allowPoints = qrConfig?.allowPointsPayment !== false && !storeCashbackDisabled
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
+  const [customerEmail, setCustomerEmail] = useState('')
   const [customerNif, setCustomerNif] = useState('')
   const [loyaltyUsername, setLoyaltyUsername] = useState('')
   const [autoEnrollCashback, setAutoEnrollCashback] = useState(true)
@@ -106,7 +120,19 @@ export default function CustomerCartSheet({
   const [needCutlery, setNeedCutlery] = useState(true)
   const [bagQuantity, setBagQuantity] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<'name' | 'payment' | 'phone' | 'email' | 'voucher' | 'nif', string>>
+  >({})
   const [checkoutStep, setCheckoutStep] = useState<CheckoutStep>('CART')
+
+  const clearFieldError = (field: 'name' | 'payment' | 'phone' | 'email' | 'voucher' | 'nif') => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+  }
   const [createdOrder, setCreatedOrder] = useState<any | null>(null)
   const [submittedOrderSummary, setSubmittedOrderSummary] = useState<{
     total: number
@@ -136,7 +162,7 @@ export default function CustomerCartSheet({
       if (saved && !loyaltyUsername) {
         setLoyaltyUsername(saved)
       }
-    } catch {}
+    } catch { }
   }, [open])
 
   // Validação instantânea (debounce 400ms) do @username ou telemóvel Cashback sem expor PII/saldo
@@ -234,7 +260,7 @@ export default function CustomerCartSheet({
           : []
         setStoreCashbackDisabled(disabledIds.includes(tenantId))
       })
-      .catch(() => {})
+      .catch(() => { })
     return () => {
       mounted = false
     }
@@ -301,7 +327,8 @@ export default function CustomerCartSheet({
   }, [checkoutStep, createdOrder])
 
   const isNameRequired = isBalcao || qrConfig?.customerNameRule !== 'OPTIONAL'
-  const isPhoneRequired = qrConfig?.customerPhoneRule === 'REQUIRED'
+  const isPhoneRequired =
+    qrConfig?.customerPhoneRule !== 'OPTIONAL' && qrConfig?.customerPhoneRule !== 'NONE'
   const showPhoneField = qrConfig?.customerPhoneRule !== 'NONE' || paymentMethod === 'MBWAY_PHONE'
   const isPointsPayment = paymentMethod === 'POINTS'
   const isNifRequired = qrConfig?.customerNifRule === 'REQUIRED'
@@ -310,7 +337,7 @@ export default function CustomerCartSheet({
 
   const handleCheckout = async () => {
     if (isViewOnly) {
-      toast.error('O cardápio está em modo de apenas visualização. Faça o seu pedido diretamente no balcão.')
+      toast.error('A ementa está em modo de apenas visualização. Faça o seu pedido diretamente no balcão.')
       return
     }
 
@@ -319,46 +346,110 @@ export default function CustomerCartSheet({
       return
     }
 
-    if (isNameRequired && !customerName.trim()) {
-      toast.error('Por favor, informe o seu nome para identificação no pedido')
-      return
-    }
+    const errors: Partial<Record<'name' | 'payment' | 'phone' | 'email' | 'voucher' | 'nif', string>> = {}
+    const missingLabels: string[] = []
+    let firstErrorFieldId: string | null = null
 
-    if (!paymentMethod) {
-      toast.error('Por favor, selecione a forma de pagamento no balcão')
-      const selectEl = document.getElementById('customer-payment-method')
-      selectEl?.focus()
-      selectEl?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      return
+    if (isNameRequired && !customerName.trim()) {
+      errors.name = isEn
+        ? 'Please enter your name to identify your order.'
+        : isEs
+          ? 'Por favor, indique su nombre para identificar el pedido.'
+          : 'Por favor, informe o seu nome para identificar o pedido.'
+      missingLabels.push(isEn ? 'Name' : isEs ? 'Nombre' : 'Nome')
+      if (!firstErrorFieldId) firstErrorFieldId = 'cart-field-name'
     }
 
     if (paymentMethod === 'MBWAY_PHONE') {
       const cleanPhone = customerPhone.replace(/\D/g, '')
       if (cleanPhone.length < 9) {
-        toast.error('Informe um número de telemóvel válido (9 dígitos) para o MB WAY no balcão')
-        return
+        errors.phone = isEn
+          ? 'Enter a valid 9-digit phone number for MB WAY.'
+          : isEs
+            ? 'Introduzca un número de móvil válido (9 dígitos) para MB WAY.'
+            : 'Informe um número de telemóvel válido (9 dígitos) para o MB WAY.'
+        missingLabels.push(isEn ? 'MB WAY phone' : isEs ? 'Teléfono MB WAY' : 'Telemóvel MB WAY')
+        if (!firstErrorFieldId) firstErrorFieldId = 'cart-field-phone'
       }
     } else if (isPhoneRequired && !customerPhone.trim() && !(isPointsPayment && voucherLookupState.status === 'VALID')) {
-      toast.error('Por favor, informe o seu contacto telefónico')
-      return
+      errors.phone = isEn
+        ? 'Please enter your phone number.'
+        : isEs
+          ? 'Por favor, indique su teléfono de contacto.'
+          : 'Por favor, informe o seu contacto telefónico.'
+      missingLabels.push(isEn ? 'Phone' : isEs ? 'Teléfono' : 'Contacto Telefónico')
+      if (!firstErrorFieldId) firstErrorFieldId = 'cart-field-phone'
+    }
+
+    const trimmedEmail = customerEmail.trim()
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errors.email = isEn
+        ? 'Enter a valid email address or leave blank.'
+        : isEs
+          ? 'Introduzca un correo válido o déjelo vacío.'
+          : 'Informe um e-mail válido ou deixe em branco.'
+      missingLabels.push('E-mail')
+      if (!firstErrorFieldId) firstErrorFieldId = 'cart-field-email'
+    }
+
+    if (isNifRequired && !customerNif.trim() && !(isPointsPayment && voucherLookupState.status === 'VALID')) {
+      errors.nif = isEn
+        ? 'Please enter your NIF for the invoice.'
+        : isEs
+          ? 'Por favor, indique su NIF para la factura.'
+          : 'Por favor, informe o NIF para a fatura.'
+      missingLabels.push('NIF')
+      if (!firstErrorFieldId) firstErrorFieldId = 'cart-field-nif'
+    }
+
+    if (!paymentMethod) {
+      errors.payment = isEn
+        ? 'Please select how you will pay at the counter.'
+        : isEs
+          ? 'Por favor, seleccione la forma de pago en mostrador.'
+          : 'Por favor, selecione a forma de pagamento no balcão.'
+      missingLabels.push(isEn ? 'Payment method' : isEs ? 'Forma de pago' : 'Pagamento no Balcão')
+      if (!firstErrorFieldId) firstErrorFieldId = 'cart-field-payment'
     }
 
     if (isPointsPayment) {
       const cleanVoucher = voucherCode.trim().toUpperCase()
       if (cleanVoucher.length < 4) {
-        toast.error('Informe o código do voucher gerado na app Açaí da Rose Cashback (ex: ROSE-A7K9X2).')
-        return
-      }
-      if (voucherLookupState.status === 'INVALID') {
-        toast.error(voucherLookupState.message || 'Este voucher não é válido.')
-        return
+        errors.voucher = isEn
+          ? 'Enter the voucher code generated in the Açaí da Rose Cashback app.'
+          : isEs
+            ? 'Introduzca el código del cupón generado en la app Açaí da Rose Cashback.'
+            : 'Informe o código do voucher gerado na app Açaí da Rose Cashback (ex: ROSE-A7K9X2).'
+        missingLabels.push(isEn ? 'Voucher code' : isEs ? 'Código del cupón' : 'Código do Voucher')
+        if (!firstErrorFieldId) firstErrorFieldId = 'cart-field-voucher'
+      } else if (voucherLookupState.status === 'INVALID') {
+        errors.voucher = voucherLookupState.message || 'Este voucher não é válido.'
+        missingLabels.push(isEn ? 'Valid voucher' : isEs ? 'Cupón válido' : 'Voucher válido')
+        if (!firstErrorFieldId) firstErrorFieldId = 'cart-field-voucher'
       }
     }
 
-    if (isNifRequired && !customerNif.trim() && !(isPointsPayment && voucherLookupState.status === 'VALID')) {
-      toast.error('Por favor, informe o NIF para a fatura')
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      toast.error(
+        isEn
+          ? `Required fields missing: ${missingLabels.join(', ')}`
+          : isEs
+            ? `Campos obligatorios pendientes: ${missingLabels.join(', ')}`
+            : `Falta preencher: ${missingLabels.join(', ')}`
+      )
+      if (firstErrorFieldId) {
+        const el = document.getElementById(firstErrorFieldId)
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        const inputEl = el?.querySelector('input') as HTMLInputElement | null
+        if (inputEl) {
+          setTimeout(() => inputEl.focus(), 250)
+        }
+      }
       return
     }
+
+    setFieldErrors({})
 
     setIsSubmitting(true)
     try {
@@ -384,8 +475,8 @@ export default function CustomerCartSheet({
       const isTakeaway = consumptionType === 'TAKEAWAY'
       const takeawayLabel = isTakeaway
         ? (isEn
-            ? `Takeaway (Cutlery: ${needCutlery ? 'Yes' : 'No'}, Bags: ${bagQuantity})`
-            : `Levar para Casa (Talheres: ${needCutlery ? 'Sim' : 'Não'}, Sacos: ${bagQuantity})`)
+          ? `Takeaway (Cutlery: ${needCutlery ? 'Yes' : 'No'}, Bags: ${bagQuantity})`
+          : `Levar para Casa (Talheres: ${needCutlery ? 'Sim' : 'Não'}, Sacos: ${bagQuantity})`)
         : (isEn ? 'Dine-in' : 'Consumir no Local')
 
       const getPaymentMethodLabel = () => {
@@ -404,13 +495,14 @@ export default function CustomerCartSheet({
       if (!isPointsPayment && cleanLoyaltyUser) {
         try {
           localStorage.setItem('acaidarose_qr_loyalty_username', cleanLoyaltyUser)
-        } catch {}
+        } catch { }
       }
 
       const payload = {
         tenantId: tenantId || undefined,
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim() || undefined,
+        customerEmail: customerEmail.trim().toLowerCase() || undefined,
         customerNif: customerNif.trim() || undefined,
         loyaltyUsername: !isPointsPayment && !storeCashbackDisabled && cleanLoyaltyUser ? cleanLoyaltyUser : undefined,
         autoEnrollCashback: !isPointsPayment && !storeCashbackDisabled && autoEnrollCashback && loyaltyLookupState.status !== 'FOUND',
@@ -436,8 +528,8 @@ export default function CustomerCartSheet({
         notes: isBalcao
           ? `Balcão · ${takeawayLabel} · ${paymentLabel}`
           : isTable
-          ? `${tableLabel || `Mesa ${tableNumber}`} · ${takeawayLabel} · ${paymentLabel}`
-          : `Balcão · ${takeawayLabel} · ${paymentLabel}`,
+            ? `${tableLabel || `Mesa ${tableNumber}`} · ${takeawayLabel} · ${paymentLabel}`
+            : `Balcão · ${takeawayLabel} · ${paymentLabel}`,
       }
 
       const res = await fetch('/api/orders', {
@@ -485,7 +577,7 @@ export default function CustomerCartSheet({
           }
           localStorage.setItem('customer_active_order', JSON.stringify(activeOrderPayload))
           window.dispatchEvent(new Event('customer_order_updated'))
-        } catch {}
+        } catch { }
       }
 
       if (paymentMethod === 'MBWAY_PHONE') {
@@ -529,14 +621,20 @@ export default function CustomerCartSheet({
     toast.success('Pagamento aprovado! Pedido despachado para a cozinha.')
   }
 
+  const totalItemsCount = cart.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0)
+
   const handleCloseDialog = () => {
-    if (checkoutStep === 'SUCCESS_PAID' || checkoutStep === 'SUCCESS_COUNTER') {
+    setFieldErrors({})
+    if (checkoutStep === 'ADD_ITEMS') {
+      setCheckoutStep('CART')
+    } else if (checkoutStep === 'SUCCESS_PAID' || checkoutStep === 'SUCCESS_COUNTER') {
       setCheckoutStep('CART')
       setCreatedOrder(null)
       setSubmittedOrderSummary(null)
       setCustomerName('')
       setCustomerNif('')
       setCustomerPhone('')
+      setCustomerEmail('')
     }
     onClose()
   }
@@ -557,28 +655,61 @@ export default function CustomerCartSheet({
   return (
     <Dialog open={open} onOpenChange={(val) => !val && handleCloseDialog()}>
       <DialogContent
-        className={`fixed inset-x-0 bottom-0 top-auto translate-x-0 translate-y-0 w-full max-w-none rounded-t-3xl rounded-b-none max-h-[90dvh] h-[90dvh] sm:h-auto sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-lg sm:max-h-[90vh] sm:rounded-3xl overflow-hidden p-0 flex flex-col shadow-2xl transition-colors duration-200 ${
-          isCustomerDark ? 'dark bg-[#160228] text-white border-white/20' : 'bg-white text-slate-900 border-purple-100'
-        }`}
+        className={`fixed inset-x-0 bottom-0 top-auto translate-x-0 translate-y-0 w-full max-w-none rounded-t-3xl rounded-b-none max-h-[90dvh] h-[90dvh] sm:h-auto sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-lg sm:max-h-[90vh] sm:rounded-3xl overflow-hidden p-0 flex flex-col shadow-2xl transition-colors duration-200 ${isCustomerDark ? 'dark bg-[#160228] text-white border-white/20' : 'bg-white text-slate-900 border-purple-100'
+          }`}
       >
         {/* Header */}
         <div className="px-5 py-4 border-b border-purple-100 dark:border-white/10 bg-purple-50/80 dark:bg-[#1e0333]/95 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-pink-100 text-pink-600 dark:bg-pink-600/20 dark:text-pink-400">
-              <ShoppingBag className="h-5 w-5" />
-            </div>
+            {checkoutStep === 'ADD_ITEMS' ? (
+              <button
+                type="button"
+                onClick={() => setCheckoutStep('CART')}
+                aria-label={isEn ? 'Back to order' : isEs ? 'Volver al pedido' : 'Voltar ao pedido'}
+                className="p-2 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 dark:bg-white/10 dark:hover:bg-white/20 dark:text-white transition cursor-pointer"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+            ) : (
+              <div className="p-2 rounded-xl bg-pink-100 text-pink-600 dark:bg-pink-600/20 dark:text-pink-400">
+                <ShoppingBag className="h-5 w-5" />
+              </div>
+            )}
             <div>
               <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
-                {checkoutStep === 'MBWAY_WAITING'
-                  ? 'Aguardando Pagamento MB WAY'
-                  : checkoutStep === 'SUCCESS_PAID'
-                  ? 'Pagamento Confirmado'
-                  : checkoutStep === 'SUCCESS_COUNTER'
-                  ? 'Pré-Pedido Registado'
-                  : 'O Seu Pedido'}
+                {checkoutStep === 'ADD_ITEMS'
+                  ? isEn
+                    ? 'Add to Order'
+                    : isEs
+                      ? 'Añadir al Pedido'
+                      : 'Adicionar ao Pedido'
+                  : checkoutStep === 'MBWAY_WAITING'
+                    ? 'Aguardando Pagamento MB WAY'
+                    : checkoutStep === 'SUCCESS_PAID'
+                      ? 'Pagamento Confirmado'
+                      : checkoutStep === 'SUCCESS_COUNTER'
+                        ? 'Pré-Pedido Registado'
+                        : 'O Seu Pedido'}
               </DialogTitle>
               <span className="text-[11px] text-slate-500 dark:text-purple-200/70">
-                {isTable && tableNumber ? `Mesa ${tableNumber} · ` : ''}{tenantName || 'Açaí da Rose'}
+                {checkoutStep === 'ADD_ITEMS' ? (
+                  <>
+                    {totalItemsCount}{' '}
+                    {totalItemsCount === 1
+                      ? isEn ? 'item' : isEs ? 'artículo' : 'item'
+                      : isEn ? 'items' : isEs ? 'artículos' : 'itens'}{' '}
+                    · {formatCurrency(cartTotal)}
+                  </>
+                ) : (
+                  <>
+                    {isTable && tableNumber
+                      ? `${tableLabel || `Mesa ${tableNumber}`} · `
+                      : isBalcao
+                        ? 'Balcão · '
+                        : ''}
+                    {displayStoreName}
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -932,6 +1063,18 @@ export default function CustomerCartSheet({
             </div>
           )}
 
+          {/* TELA 3.5: ADICIONAR MAIS ITENS DENTRO DO PEDIDO */}
+          {checkoutStep === 'ADD_ITEMS' && catalog && onQuickAddProduct && onCustomizeProduct && (
+            <CartQuickAddView
+              catalog={catalog}
+              onQuickAdd={onQuickAddProduct}
+              onCustomizeProduct={(product) => {
+                setCheckoutStep('CART')
+                onCustomizeProduct(product)
+              }}
+            />
+          )}
+
           {/* TELA 4: CARRINHO NORMAL */}
           {checkoutStep === 'CART' && (
             <>
@@ -947,6 +1090,17 @@ export default function CustomerCartSheet({
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {/* Aviso de confirmação pendente */}
+                  <div className="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200/80 dark:bg-amber-500/10 dark:border-amber-400/25 text-left">
+                    <p className="text-[11px] font-semibold text-amber-900 dark:text-amber-200 leading-snug">
+                      {isEn
+                        ? 'Almost done — confirm below to send your order.'
+                        : isEs
+                          ? 'Solo falta confirmar abajo para enviar tu pedido.'
+                          : 'Falta apenas confirmar abaixo para enviar o seu pedido.'}
+                    </p>
+                  </div>
+
                   {/* Lista de Itens */}
                   <div className="space-y-2.5">
                     {cart.map((item, idx) => (
@@ -979,51 +1133,81 @@ export default function CustomerCartSheet({
                           </button>
                         </div>
 
-                        {/* Detalhes dos Ingredientes */}
-                        <div className="text-[11px] text-slate-600 dark:text-purple-200/70 space-y-1 bg-white dark:bg-purple-950/30 p-2 rounded-xl border border-purple-100 dark:border-white/5">
-                          {item.optionGroups && item.customSelections ? (
-                            (() => {
-                              const cs = item.customSelections
-                              return item.optionGroups.map((grp: any, gIdx: number) => {
-                                const sel = cs[grp.id || grp.name] || {}
-                                const chosenOpts = (grp.options || []).filter((o: any) => (sel[o.id] || 0) > 0)
-                                if (chosenOpts.length === 0) return null
-                                return (
-                                  <div key={grp.id || gIdx} className="leading-tight">
-                                    <span className="font-bold text-purple-900 dark:text-purple-300">{grp.name}: </span>
-                                    <span>
-                                      {chosenOpts.map((o: any) => {
-                                        const q = sel[o.id]
-                                        return q > 1 ? `${o.name} (${q}x)` : o.name
-                                      }).join(', ')}
-                                    </span>
-                                  </div>
-                                )
+                        {/* Detalhes dos Ingredientes (exibe apenas quando há seleções ou observações) */}
+                        {(() => {
+                          const hasCustomGroups = Boolean(
+                            item.optionGroups &&
+                              item.customSelections &&
+                              item.optionGroups.some((grp: any) => {
+                                const sel = item.customSelections?.[grp.id || grp.name] || {}
+                                return (grp.options || []).some((o: any) => (sel[o.id] || 0) > 0)
                               })
-                            })()
-                          ) : (
-                            <>
-                              {item.bases?.length > 0 && (
+                          )
+                          const unitOptions = Array.isArray((item as any).selectedOptions)
+                            ? (item as any).selectedOptions
+                            : []
+                          const itemNote = item.notes || (item as any).observations || ''
+                          const hasDetails =
+                            hasCustomGroups ||
+                            unitOptions.length > 0 ||
+                            (item.bases && item.bases.length > 0) ||
+                            (item.toppings && item.toppings.length > 0) ||
+                            Boolean(itemNote)
+
+                          if (!hasDetails) return null
+
+                          return (
+                            <div className="text-[11px] text-slate-600 dark:text-purple-200/70 space-y-1 bg-white dark:bg-purple-950/30 p-2 rounded-xl border border-purple-100 dark:border-white/5">
+                              {hasCustomGroups ? (
+                                item.optionGroups!.map((grp: any, gIdx: number) => {
+                                  const sel = item.customSelections?.[grp.id || grp.name] || {}
+                                  const chosenOpts = (grp.options || []).filter((o: any) => (sel[o.id] || 0) > 0)
+                                  if (chosenOpts.length === 0) return null
+                                  return (
+                                    <div key={grp.id || gIdx} className="leading-tight">
+                                      <span className="font-bold text-purple-900 dark:text-purple-300">{grp.name}: </span>
+                                      <span>
+                                        {chosenOpts
+                                          .map((o: any) => {
+                                            const q = sel[o.id]
+                                            return q > 1 ? `${o.name} (${q}x)` : o.name
+                                          })
+                                          .join(', ')}
+                                      </span>
+                                    </div>
+                                  )
+                                })
+                              ) : (
+                                <>
+                                  {item.bases?.length > 0 && (
+                                    <div>
+                                      <span className="font-bold text-purple-900 dark:text-purple-300">Base: </span>
+                                      <span>{item.bases.map((b: any) => b.name).join(', ')}</span>
+                                    </div>
+                                  )}
+                                  {item.toppings?.length > 0 && (
+                                    <div>
+                                      <span className="font-bold text-purple-900 dark:text-purple-300">Acompanhamentos: </span>
+                                      <span>{item.toppings.map((t: any) => t.name).join(', ')}</span>
+                                    </div>
+                                  )}
+                                  {unitOptions.length > 0 && (
+                                    <div>
+                                      <span className="font-bold text-purple-900 dark:text-purple-300">Opções: </span>
+                                      <span>{unitOptions.map((o: any) => o.name).join(', ')}</span>
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                              {itemNote && (
                                 <div>
-                                  <span className="font-bold text-purple-900 dark:text-purple-300">Base: </span>
-                                  <span>{item.bases.map((b: any) => b.name).join(', ')}</span>
+                                  <span className="font-bold text-purple-900 dark:text-purple-300">Obs: </span>
+                                  <span className="italic">{itemNote}</span>
                                 </div>
                               )}
-                              {item.toppings?.length > 0 && (
-                                <div>
-                                  <span className="font-bold text-purple-900 dark:text-purple-300">Acompanhamentos: </span>
-                                  <span>{item.toppings.map((t: any) => t.name).join(', ')}</span>
-                                </div>
-                              )}
-                            </>
-                          )}
-                          {item.notes && (
-                            <div>
-                              <span className="font-bold text-purple-900 dark:text-purple-300">Obs: </span>
-                              <span className="italic">{item.notes}</span>
                             </div>
-                          )}
-                        </div>
+                          )
+                        })()}
 
                         {/* Quantidade e Total da Linha */}
                         <div className="flex items-center justify-between pt-1">
@@ -1055,6 +1239,28 @@ export default function CustomerCartSheet({
                     ))}
                   </div>
 
+                  {/* Ação clara para adicionar mais itens na mesma tela */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (catalog && onQuickAddProduct && onCustomizeProduct) {
+                        setCheckoutStep('ADD_ITEMS')
+                      } else {
+                        onClose()
+                      }
+                    }}
+                    className="w-full h-10 rounded-xl border border-dashed border-purple-300 dark:border-purple-500/40 bg-white hover:bg-purple-50 dark:bg-white/5 dark:hover:bg-white/10 text-purple-800 dark:text-purple-200 font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>
+                      {isEn
+                        ? 'Add more items'
+                        : isEs
+                          ? 'Añadir más artículos'
+                          : 'Adicionar mais itens'}
+                    </span>
+                  </button>
+
                   {/* Dados do Pedido e Identificação */}
                   <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-100 dark:bg-white/5 dark:border-white/10 space-y-3.5 text-left">
                     <div className="flex items-center justify-between">
@@ -1073,22 +1279,20 @@ export default function CustomerCartSheet({
                       <button
                         type="button"
                         onClick={() => handleSelectConsumption('DINE_IN')}
-                        className={`p-2.5 rounded-xl border text-xs font-bold transition text-center cursor-pointer ${
-                          consumptionType === 'DINE_IN'
+                        className={`p-2.5 rounded-xl border text-xs font-bold transition text-center cursor-pointer ${consumptionType === 'DINE_IN'
                             ? 'bg-purple-900 text-white border-purple-900 dark:bg-pink-600 dark:border-pink-500 shadow-xs'
                             : 'bg-white dark:bg-white/5 text-slate-700 dark:text-purple-200 border-purple-200/80 dark:border-white/10 hover:bg-purple-50 dark:hover:bg-white/10'
-                        }`}
+                          }`}
                       >
                         {isEn ? 'Dine-in' : 'Consumir no Local'}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleSelectConsumption('TAKEAWAY')}
-                        className={`p-2.5 rounded-xl border text-xs font-bold transition text-center cursor-pointer ${
-                          consumptionType === 'TAKEAWAY'
+                        className={`p-2.5 rounded-xl border text-xs font-bold transition text-center cursor-pointer ${consumptionType === 'TAKEAWAY'
                             ? 'bg-purple-900 text-white border-purple-900 dark:bg-pink-600 dark:border-pink-500 shadow-xs'
                             : 'bg-white dark:bg-white/5 text-slate-700 dark:text-purple-200 border-purple-200/80 dark:border-white/10 hover:bg-purple-50 dark:hover:bg-white/10'
-                        }`}
+                          }`}
                       >
                         {isEn ? 'Takeaway' : 'Levar para Casa'}
                       </button>
@@ -1132,8 +1336,8 @@ export default function CustomerCartSheet({
                       </div>
                     )}
 
-                    {/* Nome do Cliente */}
-                    <div className="space-y-1 pt-1">
+                    {/* BLOCO 1: OS SEUS DADOS (Nome → Telemóvel → E-mail → NIF → Cashback) */}
+                    <div id="cart-field-name" className="space-y-1 pt-1">
                       <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
                         {isNameRequired
                           ? (isEn ? 'Your Name (Required):' : 'O seu Nome (Obrigatório):')
@@ -1142,150 +1346,128 @@ export default function CustomerCartSheet({
                       <input
                         type="text"
                         value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
+                        onChange={(e) => {
+                          setCustomerName(e.target.value)
+                          clearFieldError('name')
+                        }}
                         onFocus={handleFieldFocus}
-                        className="w-full h-11 px-3.5 rounded-xl bg-white border border-purple-200 dark:bg-white/5 dark:border-white/15 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-medium"
+                        aria-invalid={Boolean(fieldErrors.name)}
+                        className={`w-full h-11 px-3.5 rounded-xl bg-white border dark:bg-white/5 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:outline-none font-medium ${
+                          fieldErrors.name
+                            ? 'border-red-500 ring-1 ring-red-500/30 focus:ring-red-500'
+                            : 'border-purple-200 dark:border-white/15 focus:ring-fuchsia-500'
+                        }`}
                       />
+                      {fieldErrors.name && (
+                        <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1 pt-0.5">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          <span>{fieldErrors.name}</span>
+                        </p>
+                      )}
                     </div>
-
-                    {/* Forma de Pagamento no Balcão */}
-                    <div className="space-y-1.5 pt-1">
-                      <div className="flex items-center justify-between">
-                        <label htmlFor="customer-payment-method" className="text-xs text-slate-700 dark:text-purple-200 font-bold">
-                          {isEn ? 'Payment at Counter:' : 'Pagamento no Balcão:'}
-                        </label>
-                        <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold bg-amber-100/70 dark:bg-amber-900/40 px-2 py-0.5 rounded-md">
-                          {isEn ? 'Pay upon pickup' : 'Paga ao levantar'}
-                        </span>
-                      </div>
-
-                      <div className="relative flex items-center">
-                        <div className="absolute left-3.5 top-1/2 -translate-y-1/2 flex items-center pointer-events-none z-10">
-                          {!paymentMethod && <CreditCard className="h-4.5 w-4.5 text-slate-400 dark:text-purple-300/40" />}
-                          {paymentMethod === 'MBWAY_PHONE' && <Smartphone className="h-4.5 w-4.5 text-pink-600 dark:text-pink-400" />}
-                          {paymentMethod === 'MBWAY_QR' && <QrCode className="h-4.5 w-4.5 text-pink-600 dark:text-pink-400" />}
-                          {paymentMethod === 'MULTIBANCO' && <CreditCard className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400" />}
-                          {paymentMethod === 'DINHEIRO' && <Banknote className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400" />}
-                          {paymentMethod === 'POINTS' && <Gift className="h-4.5 w-4.5 text-purple-600 dark:text-purple-400" />}
-                        </div>
-
-                        <select
-                          id="customer-payment-method"
-                          value={paymentMethod}
-                          onChange={(e) => setPaymentMethod(e.target.value as CustomerPaymentOption)}
-                          onFocus={handleFieldFocus}
-                          style={{ paddingLeft: '2.85rem', paddingRight: '2.5rem' }}
-                          className={`w-full h-11 rounded-xl bg-white border dark:bg-zinc-900 transition shadow-xs focus:ring-2 focus:ring-fuchsia-500 focus:outline-none appearance-none cursor-pointer ${
-                            !paymentMethod
-                              ? 'border-purple-200 dark:border-white/15 text-slate-500 dark:text-purple-200/60 text-base sm:text-xs font-normal'
-                              : 'border-fuchsia-400 dark:border-fuchsia-500/50 text-slate-900 dark:text-white text-base sm:text-xs font-bold'
-                          }`}
-                        >
-                          <option value="" disabled className="text-slate-400 dark:text-zinc-500 bg-white dark:bg-zinc-900 font-normal">
-                            {isEn ? 'Select payment method...' : 'Selecione a forma de pagamento...'}
-                          </option>
-                          {allowMbway && (
-                            <>
-                              <option value="MBWAY_PHONE" className="text-slate-900 dark:text-white bg-white dark:bg-zinc-900 font-medium">
-                                {isEn ? 'MB WAY (By Phone Number)' : 'MB WAY (Por Nº de Telemóvel)'}
-                              </option>
-                              <option value="MBWAY_QR" className="text-slate-900 dark:text-white bg-white dark:bg-zinc-900 font-medium">
-                                {isEn ? 'MB WAY (QR Code at Counter)' : 'MB WAY (QR Code no Balcão)'}
-                              </option>
-                            </>
-                          )}
-                          <option value="MULTIBANCO" className="text-slate-900 dark:text-white bg-white dark:bg-zinc-900 font-medium">
-                            {isEn ? 'Multibanco / Card (Debit or Credit)' : 'Multibanco (Cartão de Débito / Crédito)'}
-                          </option>
-                          <option value="DINHEIRO" className="text-slate-900 dark:text-white bg-white dark:bg-zinc-900 font-medium">
-                            {isEn ? 'Cash (Pay at Counter)' : 'Dinheiro (Numerário no Balcão)'}
-                          </option>
-                          {allowPoints && (
-                            <option value="POINTS" className="text-slate-900 dark:text-white bg-white dark:bg-zinc-900 font-medium">
-                              {isEn ? 'Redeem Voucher (Açaí da Rose App)' : 'Resgatar Voucher (App Açaí da Rose)'}
-                            </option>
-                          )}
-                        </select>
-
-                        <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center pointer-events-none text-slate-400 dark:text-purple-300 z-10">
-                          <ChevronDown className="h-4 w-4" />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Campo Código do Voucher (App Cashback — aparece logo abaixo da forma de pagamento e auto-identifica o cliente) */}
-                    {isPointsPayment && (
-                      <div className="space-y-1.5 pt-1 animate-in fade-in duration-150">
-                        <div className="flex items-center justify-between">
-                          <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
-                            {isEn ? 'Voucher Code (Required):' : 'Código do Voucher (Obrigatório):'}
-                          </label>
-                          <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/50 px-2 py-0.5 rounded-md">
-                            App Cashback
-                          </span>
-                        </div>
-                        <input
-                          type="text"
-                          value={voucherCode}
-                          onChange={(e) => setVoucherCode(e.target.value.toUpperCase())}
-                          onFocus={handleFieldFocus}
-                          placeholder="Ex: ROSE-A7K9X2"
-                          maxLength={24}
-                          className="w-full h-11 px-3.5 rounded-xl bg-purple-50/40 dark:bg-purple-950/20 border border-purple-400 dark:border-purple-500 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-mono uppercase"
-                        />
-                        {voucherLookupState.status === 'CHECKING' && (
-                          <p className="text-[10.5px] text-slate-500 dark:text-purple-300/70">
-                            {isEn ? 'Validating voucher...' : 'A validar voucher...'}
-                          </p>
-                        )}
-                        {voucherLookupState.status === 'VALID' && (
-                          <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 text-[11px] text-emerald-900 dark:text-emerald-200 leading-snug">
-                            <div className="font-bold">
-                              {isEn
-                                ? `Valid voucher: ${voucherLookupState.rewardName}`
-                                : `Voucher válido: ${voucherLookupState.rewardName}`}
-                            </div>
-                            <div className="text-[10.5px] text-emerald-700 dark:text-emerald-300 mt-0.5">
-                              {isEn
-                                ? `Customer identified${voucherLookupState.firstName ? `: ${voucherLookupState.firstName}` : ''}. Phone and NIF filled automatically.`
-                                : `Cliente identificado${voucherLookupState.firstName ? `: ${voucherLookupState.firstName}` : ''}. Telemóvel e NIF preenchidos automaticamente.`}
-                            </div>
-                          </div>
-                        )}
-                        {voucherLookupState.status === 'INVALID' && (
-                          <p className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
-                            {voucherLookupState.message}
-                          </p>
-                        )}
-                        {voucherLookupState.status === 'IDLE' && (
-                          <p className="text-[10.5px] text-purple-800 dark:text-purple-300/90 leading-tight">
-                            {isEn
-                              ? 'Enter the voucher code generated in the Açaí da Rose Cashback app to identify your account automatically.'
-                              : 'Introduz o código gerado na app Açaí da Rose Cashback para identificar a tua conta automaticamente.'}
-                          </p>
-                        )}
-                      </div>
-                    )}
 
                     {/* Campo Telemóvel (oculto automaticamente quando voucher já identificou o cliente) */}
                     {showPhoneField && !(isPointsPayment && voucherLookupState.status === 'VALID') && (
-                      <div className="space-y-1 pt-1">
+                      <div id="cart-field-phone" className="space-y-1 pt-1">
                         <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
                           {paymentMethod === 'MBWAY_PHONE'
                             ? 'Nº Telemóvel MB WAY (9 dígitos, Obrigatório):'
                             : isPhoneRequired
-                            ? 'Contacto Telefónico (Obrigatório):'
-                            : 'Contacto Telefónico (Opcional):'}
+                              ? (isEn ? 'Phone Number (Required):' : isEs ? 'Teléfono (Obligatorio):' : 'Telemóvel (Obrigatório):')
+                              : (isEn ? 'Phone Number (Optional):' : isEs ? 'Teléfono (Opcional):' : 'Telemóvel (Opcional):')}
                         </label>
                         <input
                           type="tel"
                           inputMode="tel"
                           value={customerPhone}
-                          onChange={(e) => setCustomerPhone(e.target.value)}
+                          onChange={(e) => {
+                            setCustomerPhone(e.target.value)
+                            clearFieldError('phone')
+                          }}
                           onFocus={handleFieldFocus}
                           placeholder="912 345 678"
-                          className="w-full h-11 px-3.5 rounded-xl bg-white border border-purple-200 dark:bg-white/5 dark:border-white/15 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-mono"
+                          aria-invalid={Boolean(fieldErrors.phone)}
+                          className={`w-full h-11 px-3.5 rounded-xl bg-white border dark:bg-white/5 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:outline-none font-mono ${
+                            fieldErrors.phone
+                              ? 'border-red-500 ring-1 ring-red-500/30 focus:ring-red-500'
+                              : 'border-purple-200 dark:border-white/15 focus:ring-fuchsia-500'
+                          }`}
                         />
+                        {fieldErrors.phone && (
+                          <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1 pt-0.5">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                            <span>{fieldErrors.phone}</span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Campo E-mail (Opcional) */}
+                    {!(isPointsPayment && voucherLookupState.status === 'VALID') && (
+                      <div id="cart-field-email" className="space-y-1 pt-1">
+                        <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
+                          {isEn ? 'Email (Optional):' : isEs ? 'Correo electrónico (Opcional):' : 'E-mail (Opcional):'}
+                        </label>
+                        <input
+                          type="email"
+                          inputMode="email"
+                          value={customerEmail}
+                          onChange={(e) => {
+                            setCustomerEmail(e.target.value)
+                            clearFieldError('email')
+                          }}
+                          onFocus={handleFieldFocus}
+                          placeholder={isEn ? 'Ex: name@email.com' : 'Ex: nome@email.com'}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          aria-invalid={Boolean(fieldErrors.email)}
+                          className={`w-full h-11 px-3.5 rounded-xl bg-white border dark:bg-white/5 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:outline-none font-medium ${
+                            fieldErrors.email
+                              ? 'border-red-500 ring-1 ring-red-500/30 focus:ring-red-500'
+                              : 'border-purple-200 dark:border-white/15 focus:ring-fuchsia-500'
+                          }`}
+                        />
+                        {fieldErrors.email && (
+                          <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1 pt-0.5">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                            <span>{fieldErrors.email}</span>
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Campo NIF (Opcional — oculto quando voucher já identificou o cliente) */}
+                    {showNifField && !(isPointsPayment && voucherLookupState.status === 'VALID') && (
+                      <div id="cart-field-nif" className="space-y-1 pt-1 animate-in fade-in duration-150">
+                        <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
+                          {isNifRequired
+                            ? 'NIF na Fatura (Obrigatório):'
+                            : 'NIF na Fatura (Opcional):'}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={customerNif}
+                          onChange={(e) => {
+                            setCustomerNif(e.target.value)
+                            clearFieldError('nif')
+                          }}
+                          onFocus={handleFieldFocus}
+                          placeholder="Ex: 123456789"
+                          maxLength={9}
+                          aria-invalid={Boolean(fieldErrors.nif)}
+                          className={`w-full h-11 px-3.5 rounded-xl bg-white border dark:bg-white/5 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:outline-none font-mono ${
+                            fieldErrors.nif
+                              ? 'border-red-500 ring-1 ring-red-500/30 focus:ring-red-500'
+                              : 'border-purple-200 dark:border-white/15 focus:ring-fuchsia-500'
+                          }`}
+                        />
+                        {fieldErrors.nif && (
+                          <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1 pt-0.5">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                            <span>{fieldErrors.nif}</span>
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -1353,24 +1535,303 @@ export default function CustomerCartSheet({
                       </div>
                     )}
 
-                    {/* Campo NIF (Opcional — oculto quando voucher já identificou o cliente) */}
-                    {showNifField && !(isPointsPayment && voucherLookupState.status === 'VALID') && (
-                      <div className="space-y-1 pt-1 animate-in fade-in duration-150">
-                        <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
-                          {isNifRequired
-                            ? 'NIF na Fatura (Obrigatório):'
-                            : 'NIF na Fatura (Opcional):'}
-                        </label>
+                    {/* BLOCO 2: PAGAMENTO NO BALCÃO (Seleção visual em 1 toque) */}
+                    <div id="cart-field-payment" className="space-y-2 pt-3 border-t border-purple-200/70 dark:border-white/10">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-slate-700 dark:text-purple-200 font-bold">
+                          {isEn ? 'Payment at Counter (Required):' : isEs ? 'Pago en Mostrador (Obligatorio):' : 'Pagamento no Balcão (Obrigatório):'}
+                        </span>
+                        <span className="text-[10px] text-amber-700 dark:text-amber-400 font-semibold bg-amber-100/70 dark:bg-amber-900/40 px-2 py-0.5 rounded-md">
+                          {isEn ? 'Pay upon pickup' : isEs ? 'Paga al recoger' : 'Paga ao levantar'}
+                        </span>
+                      </div>
+
+                      <div
+                        role="radiogroup"
+                        aria-label="Pagamento no Balcão"
+                        className={`grid grid-cols-2 gap-2 rounded-2xl transition ${
+                          fieldErrors.payment ? 'p-1.5 bg-red-50/70 dark:bg-red-950/20 ring-1 ring-red-500/50' : ''
+                        }`}
+                      >
+                        {allowMbway && (
+                          <>
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={paymentMethod === 'MBWAY_PHONE'}
+                              onClick={() => {
+                                setPaymentMethod('MBWAY_PHONE')
+                                clearFieldError('payment')
+                              }}
+                              className={`p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer ${
+                                paymentMethod === 'MBWAY_PHONE'
+                                  ? 'bg-purple-900 text-white border-purple-900 dark:bg-pink-600 dark:border-pink-500 shadow-sm'
+                                  : 'bg-white dark:bg-white/5 text-slate-800 dark:text-purple-100 border-purple-200/80 dark:border-white/10 hover:border-purple-400 hover:bg-purple-50/70 dark:hover:bg-white/10'
+                              }`}
+                            >
+                              <div
+                                className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                  paymentMethod === 'MBWAY_PHONE'
+                                    ? 'bg-white/15 text-white'
+                                    : 'bg-pink-50 dark:bg-pink-500/15 text-pink-600 dark:text-pink-400'
+                                }`}
+                              >
+                                <Smartphone className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold leading-tight">MB WAY</div>
+                                <div
+                                  className={`text-[10px] leading-tight mt-0.5 truncate ${
+                                    paymentMethod === 'MBWAY_PHONE'
+                                      ? 'text-purple-100/90'
+                                      : 'text-slate-500 dark:text-purple-300/70'
+                                  }`}
+                                >
+                                  {isEn ? 'Phone number' : isEs ? 'Por teléfono' : 'Telemóvel'}
+                                </div>
+                              </div>
+                            </button>
+
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={paymentMethod === 'MBWAY_QR'}
+                              onClick={() => {
+                                setPaymentMethod('MBWAY_QR')
+                                clearFieldError('payment')
+                              }}
+                              className={`p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer ${
+                                paymentMethod === 'MBWAY_QR'
+                                  ? 'bg-purple-900 text-white border-purple-900 dark:bg-pink-600 dark:border-pink-500 shadow-sm'
+                                  : 'bg-white dark:bg-white/5 text-slate-800 dark:text-purple-100 border-purple-200/80 dark:border-white/10 hover:border-purple-400 hover:bg-purple-50/70 dark:hover:bg-white/10'
+                              }`}
+                            >
+                              <div
+                                className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                  paymentMethod === 'MBWAY_QR'
+                                    ? 'bg-white/15 text-white'
+                                    : 'bg-pink-50 dark:bg-pink-500/15 text-pink-600 dark:text-pink-400'
+                                }`}
+                              >
+                                <QrCode className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold leading-tight">MB WAY QR</div>
+                                <div
+                                  className={`text-[10px] leading-tight mt-0.5 truncate ${
+                                    paymentMethod === 'MBWAY_QR'
+                                      ? 'text-purple-100/90'
+                                      : 'text-slate-500 dark:text-purple-300/70'
+                                  }`}
+                                >
+                                  {isEn ? 'QR at counter' : isEs ? 'QR en caja' : 'QR no balcão'}
+                                </div>
+                              </div>
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={paymentMethod === 'MULTIBANCO'}
+                          onClick={() => {
+                            setPaymentMethod('MULTIBANCO')
+                            clearFieldError('payment')
+                          }}
+                          className={`p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer ${
+                            paymentMethod === 'MULTIBANCO'
+                              ? 'bg-purple-900 text-white border-purple-900 dark:bg-pink-600 dark:border-pink-500 shadow-sm'
+                              : 'bg-white dark:bg-white/5 text-slate-800 dark:text-purple-100 border-purple-200/80 dark:border-white/10 hover:border-purple-400 hover:bg-purple-50/70 dark:hover:bg-white/10'
+                          }`}
+                        >
+                          <div
+                            className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              paymentMethod === 'MULTIBANCO'
+                                ? 'bg-white/15 text-white'
+                                : 'bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                            }`}
+                          >
+                            <CreditCard className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold leading-tight">Multibanco</div>
+                            <div
+                              className={`text-[10px] leading-tight mt-0.5 truncate ${
+                                paymentMethod === 'MULTIBANCO'
+                                  ? 'text-purple-100/90'
+                                  : 'text-slate-500 dark:text-purple-300/70'
+                              }`}
+                            >
+                              {isEn ? 'Debit / Credit' : isEs ? 'Tarjeta TPA' : 'Cartão (TPA)'}
+                            </div>
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={paymentMethod === 'DINHEIRO'}
+                          onClick={() => {
+                            setPaymentMethod('DINHEIRO')
+                            clearFieldError('payment')
+                          }}
+                          className={`p-2.5 rounded-xl border text-left transition flex items-center gap-2.5 cursor-pointer ${
+                            paymentMethod === 'DINHEIRO'
+                              ? 'bg-purple-900 text-white border-purple-900 dark:bg-pink-600 dark:border-pink-500 shadow-sm'
+                              : 'bg-white dark:bg-white/5 text-slate-800 dark:text-purple-100 border-purple-200/80 dark:border-white/10 hover:border-purple-400 hover:bg-purple-50/70 dark:hover:bg-white/10'
+                          }`}
+                        >
+                          <div
+                            className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              paymentMethod === 'DINHEIRO'
+                                ? 'bg-white/15 text-white'
+                                : 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          >
+                            <Banknote className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold leading-tight">
+                              {isEn ? 'Cash' : isEs ? 'Efectivo' : 'Dinheiro'}
+                            </div>
+                            <div
+                              className={`text-[10px] leading-tight mt-0.5 truncate ${
+                                paymentMethod === 'DINHEIRO'
+                                  ? 'text-purple-100/90'
+                                  : 'text-slate-500 dark:text-purple-300/70'
+                              }`}
+                            >
+                              {isEn ? 'At counter' : isEs ? 'En mostrador' : 'Numerário'}
+                            </div>
+                          </div>
+                        </button>
+
+                        {allowPoints && (
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={paymentMethod === 'POINTS'}
+                            onClick={() => {
+                              setPaymentMethod('POINTS')
+                              clearFieldError('payment')
+                            }}
+                            className={`col-span-2 p-2.5 rounded-xl border text-left transition flex items-center justify-between gap-2.5 cursor-pointer ${
+                              paymentMethod === 'POINTS'
+                                ? 'bg-purple-900 text-white border-purple-900 dark:bg-pink-600 dark:border-pink-500 shadow-sm'
+                                : 'bg-white dark:bg-white/5 text-slate-800 dark:text-purple-100 border-purple-200/80 dark:border-white/10 hover:border-purple-400 hover:bg-purple-50/70 dark:hover:bg-white/10'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div
+                                className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                  paymentMethod === 'POINTS'
+                                    ? 'bg-white/15 text-white'
+                                    : 'bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300'
+                                }`}
+                              >
+                                <Gift className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold leading-tight">
+                                  {isEn ? 'Redeem Voucher' : isEs ? 'Canjear Cupón' : 'Resgatar Voucher'}
+                                </div>
+                                <div
+                                  className={`text-[10px] leading-tight mt-0.5 truncate ${
+                                    paymentMethod === 'POINTS'
+                                      ? 'text-purple-100/90'
+                                      : 'text-slate-500 dark:text-purple-300/70'
+                                  }`}
+                                >
+                                  {isEn ? 'Açaí da Rose Cashback App' : isEs ? 'App Açaí da Rose Cashback' : 'App Açaí da Rose Cashback'}
+                                </div>
+                              </div>
+                            </div>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                                paymentMethod === 'POINTS'
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200'
+                              }`}
+                            >
+                              Cashback
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                      {fieldErrors.payment && (
+                        <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1 pt-0.5">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          <span>{fieldErrors.payment}</span>
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Campo Código do Voucher (App Cashback — aparece logo abaixo da forma de pagamento e auto-identifica o cliente) */}
+                    {isPointsPayment && (
+                      <div id="cart-field-voucher" className="space-y-1.5 pt-1 animate-in fade-in duration-150">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs text-slate-600 dark:text-purple-200 font-bold">
+                            {isEn ? 'Voucher Code (Required):' : 'Código do Voucher (Obrigatório):'}
+                          </label>
+                          <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/50 px-2 py-0.5 rounded-md">
+                            App Cashback
+                          </span>
+                        </div>
                         <input
                           type="text"
-                          inputMode="numeric"
-                          value={customerNif}
-                          onChange={(e) => setCustomerNif(e.target.value)}
+                          value={voucherCode}
+                          onChange={(e) => {
+                            setVoucherCode(e.target.value.toUpperCase())
+                            clearFieldError('voucher')
+                          }}
                           onFocus={handleFieldFocus}
-                          placeholder="Ex: 123456789"
-                          maxLength={9}
-                          className="w-full h-11 px-3.5 rounded-xl bg-white border border-purple-200 dark:bg-white/5 dark:border-white/15 text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:ring-fuchsia-500 focus:outline-none font-mono"
+                          placeholder="Ex: ROSE-A7K9X2"
+                          maxLength={24}
+                          aria-invalid={Boolean(fieldErrors.voucher)}
+                          className={`w-full h-11 px-3.5 rounded-xl bg-purple-50/40 dark:bg-purple-950/20 border text-base sm:text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-purple-300/40 focus:ring-2 focus:outline-none font-mono uppercase ${
+                            fieldErrors.voucher
+                              ? 'border-red-500 ring-1 ring-red-500/30 focus:ring-red-500'
+                              : 'border-purple-400 dark:border-purple-500 focus:ring-fuchsia-500'
+                          }`}
                         />
+                        {fieldErrors.voucher && (
+                          <p className="text-[11px] font-semibold text-red-600 dark:text-red-400 flex items-center gap-1 pt-0.5">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                            <span>{fieldErrors.voucher}</span>
+                          </p>
+                        )}
+                        {voucherLookupState.status === 'CHECKING' && (
+                          <p className="text-[10.5px] text-slate-500 dark:text-purple-300/70">
+                            {isEn ? 'Validating voucher...' : 'A validar voucher...'}
+                          </p>
+                        )}
+                        {voucherLookupState.status === 'VALID' && (
+                          <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 text-[11px] text-emerald-900 dark:text-emerald-200 leading-snug">
+                            <div className="font-bold">
+                              {isEn
+                                ? `Valid voucher: ${voucherLookupState.rewardName}`
+                                : `Voucher válido: ${voucherLookupState.rewardName}`}
+                            </div>
+                            <div className="text-[10.5px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                              {isEn
+                                ? `Customer identified${voucherLookupState.firstName ? `: ${voucherLookupState.firstName}` : ''}. Phone and NIF filled automatically.`
+                                : `Cliente identificado${voucherLookupState.firstName ? `: ${voucherLookupState.firstName}` : ''}. Telemóvel e NIF preenchidos automaticamente.`}
+                            </div>
+                          </div>
+                        )}
+                        {voucherLookupState.status === 'INVALID' && (
+                          <p className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
+                            {voucherLookupState.message}
+                          </p>
+                        )}
+                        {voucherLookupState.status === 'IDLE' && (
+                          <p className="text-[10.5px] text-purple-800 dark:text-purple-300/90 leading-tight">
+                            {isEn
+                              ? 'Enter the voucher code generated in the Açaí da Rose Cashback app to identify your account automatically.'
+                              : 'Introduz o código gerado na app Açaí da Rose Cashback para identificar a tua conta automaticamente.'}
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1380,15 +1841,51 @@ export default function CustomerCartSheet({
           )}
         </div>
 
+        {/* Aviso fixo de campos obrigatórios pendentes acima do rodapé */}
+        {checkoutStep === 'CART' && Object.keys(fieldErrors).length > 0 && (
+          <div className="px-5 py-2 bg-red-50 dark:bg-red-950/60 border-t border-red-200 dark:border-red-500/30 flex items-center gap-2 text-[11px] font-semibold text-red-700 dark:text-red-200 shrink-0">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" />
+            <span>
+              {isEn
+                ? 'Please fill in the highlighted required fields above.'
+                : isEs
+                  ? 'Complete los campos obligatorios resaltados arriba.'
+                  : 'Preencha os campos obrigatórios assinalados acima para concluir.'}
+            </span>
+          </div>
+        )}
+
         {/* Rodapé Fixo */}
         <div className="px-5 py-3.5 sm:py-4 border-t border-purple-100 dark:border-white/10 bg-purple-50/95 dark:bg-[#1e0333]/95 backdrop-blur-md flex items-center justify-between gap-3 shrink-0 z-20">
-          {checkoutStep !== 'CART' ? (
+          {checkoutStep === 'ADD_ITEMS' ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={handleCloseDialog}
+                className="text-xs font-bold text-slate-600 dark:text-purple-200 hover:text-purple-950 dark:hover:text-white cursor-pointer"
+              >
+                {isEn ? 'View Menu' : isEs ? 'Ver Carta' : 'Ver Ementa'}
+              </Button>
+              <Button
+                type="button"
+                onClick={() => setCheckoutStep('CART')}
+                className="h-11 px-5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-700 hover:from-fuchsia-500 hover:to-purple-600 text-white font-bold text-xs shadow-md shadow-fuchsia-600/30 cursor-pointer"
+              >
+                {isEn
+                  ? `Back to Order (${totalItemsCount} · ${formatCurrency(cartTotal)})`
+                  : isEs
+                    ? `Volver al Pedido (${totalItemsCount} · ${formatCurrency(cartTotal)})`
+                    : `Voltar ao Pedido (${totalItemsCount} · ${formatCurrency(cartTotal)})`}
+              </Button>
+            </>
+          ) : checkoutStep !== 'CART' ? (
             <Button
               type="button"
               onClick={handleCloseDialog}
               className="w-full h-11 rounded-2xl bg-gradient-to-r from-pink-600 via-fuchsia-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-bold text-xs cursor-pointer shadow-md"
             >
-              Concluir e Voltar ao Menu
+              Concluir e Voltar à Ementa
             </Button>
           ) : (
             <>
@@ -1410,10 +1907,10 @@ export default function CustomerCartSheet({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={onClose}
-                  className="text-xs text-slate-600 dark:text-purple-200 hover:text-purple-950 dark:hover:text-white cursor-pointer"
+                  onClick={handleCloseDialog}
+                  className="text-xs font-bold text-slate-600 dark:text-purple-200 hover:text-purple-950 dark:hover:text-white cursor-pointer"
                 >
-                  Continuar
+                  {isEn ? 'View Menu' : isEs ? 'Ver Carta' : 'Ver Ementa'}
                 </Button>
                 <Button
                   type="button"
@@ -1424,8 +1921,8 @@ export default function CustomerCartSheet({
                   {isSubmitting
                     ? 'A registar...'
                     : paymentMethod === 'POINTS'
-                    ? 'Concluir com Pontos'
-                    : 'Concluir Pedido no Balcão'}
+                      ? 'Concluir com Pontos'
+                      : 'Concluir Pedido no Balcão'}
                 </Button>
               </div>
             </>

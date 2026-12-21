@@ -1,8 +1,9 @@
 'use client'
 
 import React from 'react'
-import { Badge } from '@/components/ui/badge'
-import { Utensils, Search, Info, Bell, ShoppingBag } from 'lucide-react'
+import { Utensils, Search, Info, Bell } from 'lucide-react'
+import { formatCurrency } from '@/lib/i18n/formatters'
+import { useLanguageStore } from '@/lib/stores/languageStore'
 
 export type CustomerTabId = 'menu' | 'search' | 'more'
 
@@ -25,6 +26,10 @@ export default function CustomerBottomNav({
   isTable,
   onCallWaiter,
 }: CustomerBottomNavProps) {
+  const { language } = useLanguageStore()
+  const isEn = language === 'en'
+  const isEs = language === 'es'
+
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50 bg-white/95 text-slate-700 border-t border-purple-100 shadow-xl dark:bg-[#160228]/95 dark:text-white dark:border-white/15 dark:shadow-2xl backdrop-blur-xl transition-colors duration-200 pb-[max(0.35rem,env(safe-area-inset-bottom))]">
       {/* Botão Flutuante do Pedido (se houver itens) */}
@@ -39,9 +44,11 @@ export default function CustomerBottomNav({
               <span className="h-6 w-6 rounded-full bg-white text-purple-950 text-xs font-bold flex items-center justify-center shadow-xs">
                 {cartCount}
               </span>
-              <span>Ver Pedido</span>
+              <span>
+                {isEn ? 'Finish Order' : isEs ? 'Finalizar Pedido' : 'Finalizar Pedido'}
+              </span>
             </div>
-            <span className="font-mono font-bold text-sm sm:text-base">€ {cartTotal.toFixed(2)}</span>
+            <span className="font-mono font-bold text-sm sm:text-base">{formatCurrency(cartTotal)}</span>
           </button>
         </div>
       )}
@@ -62,7 +69,9 @@ export default function CustomerBottomNav({
           }`}>
             <Utensils className="h-5 w-5" />
           </div>
-          <span className="text-[11px] font-bold mt-0.5">Cardápio</span>
+          <span className="text-[11px] font-bold mt-0.5">
+            {isEn ? 'Menu' : isEs ? 'Carta' : 'Ementa'}
+          </span>
         </button>
 
         <button
@@ -79,7 +88,9 @@ export default function CustomerBottomNav({
           }`}>
             <Search className="h-5 w-5" />
           </div>
-          <span className="text-[11px] font-bold mt-0.5">Buscar</span>
+          <span className="text-[11px] font-bold mt-0.5">
+            {isEn ? 'Search' : isEs ? 'Buscar' : 'Pesquisar'}
+          </span>
         </button>
 
         {/* Botão de Chamar Atendente na Barra Inferior para Mesas */}
@@ -92,7 +103,9 @@ export default function CustomerBottomNav({
             <div className="p-1.5 rounded-2xl bg-gradient-to-r from-pink-600 to-fuchsia-600 text-white shadow-md shadow-pink-600/20 transition-all group-hover:scale-110">
               <Bell className="h-5 w-5" />
             </div>
-            <span className="text-[11px] font-bold mt-0.5 text-pink-600 dark:text-pink-300">Chamar</span>
+            <span className="text-[11px] font-bold mt-0.5 text-pink-600 dark:text-pink-300">
+              {isEn ? 'Call' : isEs ? 'Llamar' : 'Chamar'}
+            </span>
           </button>
         )}
 
@@ -110,7 +123,9 @@ export default function CustomerBottomNav({
           }`}>
             <Info className="h-5 w-5" />
           </div>
-          <span className="text-[11px] font-bold mt-0.5">Sobre</span>
+          <span className="text-[11px] font-bold mt-0.5">
+            {isEn ? 'About' : isEs ? 'Sobre' : 'Sobre'}
+          </span>
         </button>
       </nav>
     </div>

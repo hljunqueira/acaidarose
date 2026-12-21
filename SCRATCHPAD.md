@@ -1,6 +1,22 @@
 # SCRATCHPAD - Status de Implementação
 
-## [Status Atual: 07/12/2026]
+## [Status Atual: 21/12/2026]
+
+### Fluxo de Pedido no QR Code (`/menu`) — Abertura Automática do Pedido, Seletor Rápido Interno & Rótulos PT-PT:
+- `app/menu/page.tsx`: unificado `handleAddToCart()` para `CustomerProductDetail`, `CustomerMenuHome` e `CustomerItemDetailModal`, abrindo automaticamente o modal **O Seu Pedido** (`setCartOpen(true)`). Adicionados `handleQuickAddProduct()` (soma itens simples na hora, incrementando quantidade se idêntico) e `handleCustomizeFromCart()` (abre customizador e retorna automaticamente ao pedido).
+- `components/menu/CartQuickAddView.tsx`: seletor rápido interno da ementa com pesquisa, abas dinâmicas dos menus do PostgreSQL, adição em 1 toque (`+ Adicionar`) para itens simples e `Personalizar` para recipientes/itens com opções.
+- `components/menu/CustomerCartSheet.tsx`:
+  - Nova vista interna `ADD_ITEMS` acionada por **`+ Adicionar mais itens`** (com cabeçalho `← Adicionar ao Pedido` e rodapé `Ver Ementa` + `Voltar ao Pedido (N · €)`).
+  - Faixa discreta de confirmação pendente no topo do pedido (*"Falta apenas confirmar abaixo para enviar o seu pedido."*, PT/EN/ES).
+  - Rodapé do carrinho com **`Ver Ementa`** (eliminando duplicidade com `+ Adicionar mais itens`) e **`Concluir Pedido no Balcão`**.
+  - Ocultada a caixa branca vazia de detalhes nos cards sem acompanhamentos/observações selecionados.
+  - Sanitização do subtítulo da loja via `getDisplayStoreLocation()` (remove `Loja 1 -` / `(Matriz)`) e uso de `tableLabel` (suporta `Esplanada` e `Balcão`).
+- `components/menu/CustomerBottomNav.tsx`: CTA flutuante atualizado de `Ver Pedido` para **`Finalizar Pedido`** com `formatCurrency(cartTotal)` e rótulos PT-PT na barra inferior (`Cardápio` → `Ementa`, `Buscar` → `Pesquisar`) com suporte PT/EN/ES.
+- `components/admin/company/StoreCompanySettingsView.tsx`: adicionado switch ON/OFF (`Aberto` / `Fechado`) por dia em `Horário de Funcionamento Semanal`, gravando `openingHours[day].closed` e preservando horários anteriores ao reativar.
+
+---
+
+## [Status Anterior: 07/12/2026]
 
 ### Implementação Concluída (5 Frentes — Impressão, Zero Fallbacks, Segurança PDV, Clearing FIFO & Solicitações por Loja):
 1. **Impressão Térmica & Recibos (Frente 1)**:

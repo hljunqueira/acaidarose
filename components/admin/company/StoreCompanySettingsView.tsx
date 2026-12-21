@@ -351,43 +351,91 @@ export default function StoreCompanySettingsView({ tenantId }: StoreCompanySetti
 
             <div className="divide-y divide-purple-100 dark:divide-white/10">
               {daysList.map((day) => {
-                const currentDay = form.openingHours?.[day.key] || { open: '12:00', close: '22:00' }
+                const currentDay = form.openingHours?.[day.key] || { open: '12:00', close: '22:00', closed: false }
+                const isClosed = Boolean((currentDay as any).closed)
 
                 return (
                   <div key={day.key} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                    <span className="font-bold text-purple-950 dark:text-white">{day.label}</span>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Input
-                        type="time"
-                        value={currentDay.open}
-                        onChange={(e) => {
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!isClosed}
+                        aria-label={`${day.label}: ${isClosed ? 'Fechado' : 'Aberto'}`}
+                        onClick={() => {
                           setForm({
                             ...form,
                             openingHours: {
                               ...form.openingHours,
-                              [day.key]: { ...currentDay, open: e.target.value },
+                              [day.key]: {
+                                ...currentDay,
+                                open: currentDay.open || '12:00',
+                                close: currentDay.close || '22:00',
+                                closed: !isClosed,
+                              },
                             },
                           })
                         }}
-                        className="h-8 w-20 text-xs font-mono text-center bg-white dark:bg-white/5 border-purple-200 dark:border-white/15 text-purple-950 dark:text-white rounded-xl p-1"
-                      />
-                      <span className="text-purple-700/80 dark:text-purple-200/70 text-[10px]">às</span>
-                      <Input
-                        type="time"
-                        value={currentDay.close}
-                        onChange={(e) => {
-                          setForm({
-                            ...form,
-                            openingHours: {
-                              ...form.openingHours,
-                              [day.key]: { ...currentDay, close: e.target.value },
-                            },
-                          })
-                        }}
-                        className="h-8 w-20 text-xs font-mono text-center bg-white dark:bg-white/5 border-purple-200 dark:border-white/15 text-purple-950 dark:text-white rounded-xl p-1"
-                      />
+                        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-500/40 ${
+                          isClosed
+                            ? 'bg-slate-300 dark:bg-white/15'
+                            : 'bg-purple-700 dark:bg-fuchsia-600'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                            isClosed ? 'translate-x-1' : 'translate-x-4.5'
+                          }`}
+                        />
+                      </button>
+                      <span
+                        className={`font-bold truncate ${
+                          isClosed
+                            ? 'text-slate-400 dark:text-purple-300/40 line-through'
+                            : 'text-purple-950 dark:text-white'
+                        }`}
+                      >
+                        {day.label}
+                      </span>
                     </div>
+
+                    {isClosed ? (
+                      <span className="h-8 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-[11px] font-bold inline-flex items-center shrink-0">
+                        Fechado
+                      </span>
+                    ) : (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Input
+                          type="time"
+                          value={currentDay.open}
+                          onChange={(e) => {
+                            setForm({
+                              ...form,
+                              openingHours: {
+                                ...form.openingHours,
+                                [day.key]: { ...currentDay, open: e.target.value, closed: false },
+                              },
+                            })
+                          }}
+                          className="h-8 w-20 text-xs font-mono text-center bg-white dark:bg-white/5 border-purple-200 dark:border-white/15 text-purple-950 dark:text-white rounded-xl p-1"
+                        />
+                        <span className="text-purple-700/80 dark:text-purple-200/70 text-[10px]">às</span>
+                        <Input
+                          type="time"
+                          value={currentDay.close}
+                          onChange={(e) => {
+                            setForm({
+                              ...form,
+                              openingHours: {
+                                ...form.openingHours,
+                                [day.key]: { ...currentDay, close: e.target.value, closed: false },
+                              },
+                            })
+                          }}
+                          className="h-8 w-20 text-xs font-mono text-center bg-white dark:bg-white/5 border-purple-200 dark:border-white/15 text-purple-950 dark:text-white rounded-xl p-1"
+                        />
+                      </div>
+                    )}
                   </div>
                 )
               })}
