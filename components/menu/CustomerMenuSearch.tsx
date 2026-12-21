@@ -159,7 +159,18 @@ export default function CustomerMenuSearch({ catalog, onSelectContainer }: Custo
                 className="p-4 rounded-3xl bg-white border border-purple-100 hover:border-fuchsia-500/50 hover:scale-[1.01] dark:bg-[#1e0333]/90 dark:border-white/10 dark:hover:border-fuchsia-500/50 transition-all cursor-pointer flex items-center justify-between gap-3 group shadow-sm dark:shadow-md"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  {thumb ? (
+                  {c.videoUrl ? (
+                    <video
+                      src={c.videoUrl}
+                      poster={thumb || undefined}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      className="w-12 h-12 rounded-2xl object-cover border border-purple-100 dark:border-white/10 shrink-0"
+                    />
+                  ) : thumb ? (
                     <img
                       src={thumb}
                       alt={c.name}

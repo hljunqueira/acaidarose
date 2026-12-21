@@ -159,6 +159,7 @@ export default function CartQuickAddView({
         <div className="space-y-2">
           {filteredProducts.map((product) => {
             const name = getLocalizedField(product, 'name', language) || product.name
+            const hasVideo = Boolean(product.videoUrl)
             const thumb = product.image || product.videoPoster || ''
             const needsCustom = productNeedsCustomization(product)
             const isJustAdded = recentlyAddedId === product.id
@@ -169,7 +170,18 @@ export default function CartQuickAddView({
                 className="p-2.5 rounded-2xl bg-purple-50/50 dark:bg-white/5 border border-purple-100 dark:border-white/10 flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  {thumb ? (
+                  {hasVideo ? (
+                    <video
+                      src={product.videoUrl!}
+                      poster={thumb || undefined}
+                      autoPlay
+                      muted
+                      loop
+                      playsInline
+                      preload="metadata"
+                      className="h-12 w-12 rounded-xl object-cover shrink-0 border border-purple-100 dark:border-white/10 bg-purple-100/50 dark:bg-purple-950/40"
+                    />
+                  ) : thumb ? (
                     <img
                       src={thumb}
                       alt={name}
